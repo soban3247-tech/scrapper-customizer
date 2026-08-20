@@ -106,6 +106,11 @@ Supabase access token in the `Authorization` header. FastAPI validates the token
 and derives the user ID from its subject; request bodies must never choose a user
 ID.
 
+The MVP uses one shared hosted Supabase project and database. Email/password
+with verified email is the initial sign-in method. Local unit tests use synthetic
+JWT keys and CI uses a disposable PostgreSQL service, so neither environment
+requires or mutates the shared project.
+
 Planned user-owned data boundaries are:
 
 - One current confirmed profile and extracted CV text per user.
@@ -113,6 +118,8 @@ Planned user-owned data boundaries are:
 - Normalized jobs and match results belonging to a search run.
 - Generated drafts kept in browser state for the MVP.
 - Generated DOCX files returned as downloads rather than retained permanently.
+- Search runs, jobs, and matches retained for 90 days unless the account is
+  deleted earlier.
 
 Extracted CV text is sensitive personal data. FastAPI queries and Supabase Row
 Level Security must prevent cross-user access. Profile deletion must also remove
@@ -204,3 +211,9 @@ Supabase is a planned decision, not completed work. Before Phase 3.5 or either
 parallel phase begins, both developers must review the relevant plan. Any change
 to authentication, persistence, shared models, database schema, public API, or
 the `job_id` handoff must be documented and agreed before implementation.
+
+The shared contracts are now frozen for Phase 3.5: one current `Profile` per
+user, normalized `Job` records with stable persisted IDs, validated
+`SearchConfig`, and explainable `MatchResult`. Phase 3.5 may extend API response
+envelopes with persistence identifiers but must not change the business meaning
+of those models.

@@ -105,12 +105,17 @@ creating either phase branch.
 
 ### Planned Persistence Boundaries
 
-- `profiles`: one current profile per user, including validated profile JSON,
-  extracted CV text, source filename, and update time.
+- `profiles`: one current validated profile per user.
+- `resume_texts`: extracted CV text, source metadata, and content hash belonging
+  one-to-one with the current profile.
 - `search_runs`: user-owned search configuration and creation time.
 - `jobs`: normalized jobs belonging to a search run.
 - `matches`: score and explanation belonging to a stored job.
 - Generated DOCX files are returned to the user and are not retained for the MVP.
+
+The application uses one shared hosted Supabase project/database. Search runs,
+jobs, and matches are retained for 90 days. CI uses a disposable PostgreSQL
+service and does not use shared-project credentials.
 
 Extracted CV text is sensitive personal data. Every read, write, update, export,
 and delete must be scoped to the authenticated user. Supabase Row Level Security
@@ -295,6 +300,9 @@ them during the shared foundation review.
 | 2026-08-15 | Store extracted CV text, not the uploaded file | Phase 5 needs original content while avoiding permanent raw-file retention | Project owner accepted; team review required |
 | 2026-08-15 | Run Phase 4 and Phase 5 in parallel after a shared foundation | Stable IDs and contracts remove the algorithm dependency between the phases | Project owner accepted; team review required |
 | 2026-08-15 | Make rules mode mandatory and LLM rewriting optional | The workflow remains usable without cost while allowing improved wording | Project owner accepted; team review required |
+| 2026-08-21 | Use one shared Supabase project/database for the current MVP stage | Separate persistent environments are unnecessary at the current scale | Project owner accepted |
+| 2026-08-21 | Use verified email/password and one current profile per user | Keeps the first authenticated workflow simple and ownership unambiguous | Working default accepted for implementation |
+| 2026-08-21 | Retain search history for 90 days and retain no raw/generated files | Supports later sessions while minimizing sensitive and generated data | Working default accepted for implementation |
 
 Add future decisions using this format:
 

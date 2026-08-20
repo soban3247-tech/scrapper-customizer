@@ -82,11 +82,17 @@ Remember their could be more of these job platforms added from where we could sc
 - [ ] Add authenticated load, update, and delete routes for the current profile
 - [ ] Add persistence boundaries for search runs, normalized jobs, and matches
 - [ ] Separate the combined frontend workflow into feature-owned components
-- [ ] Freeze the shared models and planned Phase 4/5 API contracts
+- [x] Freeze the shared models and planned Phase 4/5 API contracts
 - [ ] Add authentication, ownership, persistence, and migration tests
 
 **Outcome:** Both developers can start Phases 4 and 5 from the same secure,
 tested contracts and persistence foundation.
+
+Phase 3.5 uses one shared hosted Supabase project and database. The MVP supports
+verified email/password sign-in, one current profile per user, extracted CV text
+retained with that profile, and 90-day search history. Raw uploads and generated
+documents are not retained. CI uses a disposable PostgreSQL service and must
+never connect to the shared Supabase project.
 
 After this phase is merged, Phase 4 and Phase 5 may be developed in parallel as
 described in [IMPLEMENTATION_ORDER.md](IMPLEMENTATION_ORDER.md).
