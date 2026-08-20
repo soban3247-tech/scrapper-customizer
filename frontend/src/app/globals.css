@@ -32,7 +32,15 @@ button { cursor: pointer; }
 .brand, .api-state, .panel-title, .privacy-note, .alert, .notice { display: flex; align-items: center; }
 .brand { gap: 9px; font-size: 15px; font-weight: 700; }
 .api-state { gap: 8px; color: #c4d4cd; font-size: 12px; }
+.text-button { border: 0; background: transparent; color: #fff; font: inherit; text-decoration: underline; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #48c78e; box-shadow: 0 0 0 3px rgba(72, 199, 142, .14); }
+
+.auth-shell, .loading-shell { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); }
+.auth-card { width: min(420px, 100%); display: grid; gap: 14px; padding: 28px; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 4px 20px rgba(20, 34, 29, .08); }
+.auth-card h1, .auth-card p { margin: 0; }
+.auth-card > p:not(.eyebrow) { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.auth-card .primary-button { text-decoration: none; }
+.loading-shell { color: var(--muted); }
 
 .page-shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 34px 0 64px; }
 .page-heading { display: flex; justify-content: space-between; gap: 32px; align-items: flex-end; margin-bottom: 24px; }

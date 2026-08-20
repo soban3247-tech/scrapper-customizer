@@ -2,13 +2,14 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CvWorkflow } from "./CvWorkflow";
-import { extractCv, loadSources, ProfileExtraction } from "@/lib/api";
+import { extractCv, loadCurrentProfile, loadSources, ProfileExtraction } from "@/lib/api";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
     extractCv: vi.fn(),
+    loadCurrentProfile: vi.fn(),
     loadSources: vi.fn(),
     searchJobs: vi.fn(),
   };
@@ -16,6 +17,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
 
 const extractCvMock = vi.mocked(extractCv);
 const loadSourcesMock = vi.mocked(loadSources);
+const loadCurrentProfileMock = vi.mocked(loadCurrentProfile);
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -27,6 +29,9 @@ function deferred<T>() {
 
 const staleExtraction: ProfileExtraction = {
   document: { filename: "resume-a.pdf", format: "pdf", page_count: 1 },
+  profile_id: "22222222-2222-4222-8222-222222222222",
+  created_at: "2026-08-21T00:00:00Z",
+  updated_at: "2026-08-21T00:00:00Z",
   profile: {
     full_name: null,
     skills: ["Python"],
@@ -57,12 +62,20 @@ describe("CvWorkflow extraction requests", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     loadSourcesMock.mockResolvedValue([]);
+    loadCurrentProfileMock.mockResolvedValue(null);
   });
 
   it("does not apply an old extraction after the selected file changes", async () => {
     const pendingExtraction = deferred<ProfileExtraction>();
     extractCvMock.mockReturnValue(pendingExtraction.promise);
-    const { container } = render(<CvWorkflow />);
+    const { container } = render(
+      <CvWorkflow
+        accessToken="synthetic-access-token"
+        sessionKey="synthetic-user"
+        userEmail="user@example.test"
+        onSignOut={vi.fn()}
+      />,
+    );
     const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
 
     fireEvent.change(fileInput, {
