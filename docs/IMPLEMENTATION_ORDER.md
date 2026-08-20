@@ -17,13 +17,12 @@ The repository currently supports:
 - PDF and DOCX upload with local, rule-based profile extraction.
 - Editable search settings in the Next.js interface.
 - FastAPI source discovery and normalized multi-source job search.
-- Local SQLite profile storage in the backend module.
+- Supabase email/password sessions with protected Next.js workspace routes.
+- FastAPI asymmetric JWT validation and authenticated profile/search APIs.
+- SQLAlchemy repositories, Alembic migrations, PostgreSQL RLS, and stable job IDs.
 
 The following are not implemented yet:
 
-- Authenticated users and user-owned hosted data.
-- The confirmed-profile web API and restored frontend sessions.
-- Supabase Postgres persistence or database migrations.
 - Job filtering, ranking, explanations, saved results, and CSV export.
 - CV customization, editable previews, and DOCX export.
 
@@ -74,9 +73,8 @@ Do not start implementation while a shared contract is still under discussion.
 
 Target integration branch: `foundation/supabase-auth-persistence`
 
-This stage is planned work and does not describe the current implementation.
-Use two short child branches so both developers can contribute without sharing a
-working branch:
+This stage is implemented on the foundation branch and awaits review and merge.
+The ownership table remains the recommended split for future foundation changes:
 
 | Owner | Branch | Responsibilities |
 | --- | --- | --- |
@@ -128,20 +126,19 @@ All endpoints below, except those marked current, require `Authorization: Bearer
 
 ### Profiles
 
-- `POST /profiles/extract` (current, authentication planned): accepts a PDF or
-  DOCX, extracts a `Profile`, and plans to save the extracted text and initial
-  profile for the authenticated user.
-- `GET /profiles/current` (planned): returns the authenticated user's saved
+- `POST /profiles/extract` (current): accepts a PDF or DOCX, extracts a
+  `Profile`, and transactionally saves the extracted text and initial profile.
+- `GET /profiles/current` (current): returns the authenticated user's saved
   profile, but never returns the stored raw CV text to the browser.
-- `PUT /profiles/current` (planned): validates and saves user corrections to the
+- `PUT /profiles/current` (current): validates and saves user corrections to the
   current profile without replacing the stored CV text.
-- `DELETE /profiles/current` (planned): deletes the user's profile and stored CV
-  text, with dependent searches and results handled by the database policy.
+- `DELETE /profiles/current` (current): deletes the user's profile and stored CV
+  text plus dependent matches. Search history remains under its 90-day policy.
 
 ### Search and Ranking
 
-- `POST /jobs/search` (current, response extension planned): runs selected
-  scrapers; the planned response adds `search_id` and persists normalized jobs.
+- `POST /jobs/search` (current): runs selected scrapers, returns `search_id` and
+  stable `job_id` values, and persists the normalized jobs.
 - `POST /jobs/rank` (planned): accepts `search_id`, loads the user's confirmed
   profile and stored jobs, and returns ordered `MatchResult` objects.
 - `GET /jobs/results/{search_id}` (planned): restores one user-owned ranked run.

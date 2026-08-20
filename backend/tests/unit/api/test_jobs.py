@@ -121,6 +121,16 @@ def test_lists_registered_sources() -> None:
     assert response.json()[0]["source_id"] == "Fixture"
 
 
+def test_search_requires_bearer_authentication() -> None:
+    response = TestClient(app).post(
+        "/jobs/search",
+        json={"query": "Backend Engineer", "sources": ["Fixture"]},
+    )
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
 def test_searches_with_normalized_config() -> None:
     _override_protected_search(_fake_registry)
     try:

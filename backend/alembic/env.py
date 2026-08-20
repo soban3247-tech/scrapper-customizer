@@ -14,13 +14,20 @@ sys.path.insert(0, str(BACKEND_DIR / "src"))
 
 from job_assistant.db import Base  # noqa: E402
 from job_assistant.db import models as _models  # noqa: E402,F401
+from job_assistant.config import get_settings  # noqa: E402
 
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-database_url = os.getenv("MIGRATION_DATABASE_URL") or os.getenv("DATABASE_URL")
+settings = get_settings()
+database_url = (
+    os.getenv("MIGRATION_DATABASE_URL")
+    or os.getenv("DATABASE_URL")
+    or settings.migration_database_url
+    or settings.database_url
+)
 if not database_url:
     raise RuntimeError("MIGRATION_DATABASE_URL or DATABASE_URL is required")
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))

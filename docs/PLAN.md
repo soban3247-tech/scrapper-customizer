@@ -75,15 +75,15 @@ Remember their could be more of these job platforms added from where we could sc
 
 ## Phase 3.5: Authenticated Persistence Foundation
 
-- [ ] Add Supabase Auth to Next.js and authenticated FastAPI requests
-- [ ] Validate Supabase access tokens and scope all stored data to the user
-- [ ] Add Supabase Postgres with SQLAlchemy and Alembic migrations
-- [ ] Store the confirmed profile and extracted CV text as user-owned data
-- [ ] Add authenticated load, update, and delete routes for the current profile
-- [ ] Add persistence boundaries for search runs, normalized jobs, and matches
-- [ ] Separate the combined frontend workflow into feature-owned components
+- [x] Add Supabase Auth to Next.js and authenticated FastAPI requests
+- [x] Validate Supabase access tokens and scope all stored data to the user
+- [x] Add Supabase Postgres with SQLAlchemy and Alembic migrations
+- [x] Store the confirmed profile and extracted CV text as user-owned data
+- [x] Add authenticated load, update, and delete routes for the current profile
+- [x] Add persistence boundaries for search runs, normalized jobs, and matches
+- [x] Separate the combined frontend workflow into feature-owned components
 - [x] Freeze the shared models and planned Phase 4/5 API contracts
-- [ ] Add authentication, ownership, persistence, and migration tests
+- [x] Add authentication, ownership, persistence, and migration tests
 
 **Outcome:** Both developers can start Phases 4 and 5 from the same secure,
 tested contracts and persistence foundation.

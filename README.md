@@ -22,7 +22,7 @@ project phases, and the planned two-developer workflow.
 - **Frontend:** Next.js, React, and TypeScript
 - **Backend:** FastAPI, Python, and Pydantic
 - **Package managers:** npm for the frontend and `uv` for Python
-- **Storage:** SQLite and local output directories
+- **Authentication and storage:** Supabase Auth and one Supabase Postgres database
 - **Testing:** pytest, Vitest, ESLint, and the Next.js production build
 
 ## Prerequisites
@@ -60,11 +60,19 @@ Copy-Item .env.example .env.local
 Set-Location ..
 ```
 
-The backend command below automatically loads the repository-root `.env`, and
-Next.js loads `frontend/.env.local`. The default environment files are enough
-for the current local workflow. Add
-credentials to `.env` only for optional services that you choose to use. Never
+The backend and Alembic load the repository-root `.env`, and Next.js loads
+`frontend/.env.local`. Add the shared Supabase project URL, publishable browser
+key, asymmetric JWT issuer/JWKS settings, and Postgres connection URLs before
+using authenticated routes. The migration URL may use a privileged role while
+the runtime URL must be able to switch each transaction to the `authenticated`
+role. Add credentials to `.env` only for services that you choose to use. Never
 commit `.env`, `.env.local`, real CVs, or API keys.
+
+Initialize or update the shared database schema before starting the API:
+
+```powershell
+uv run alembic -c backend/alembic.ini upgrade head
+```
 
 Optional AI dependencies:
 
@@ -138,12 +146,14 @@ scrapper-customizer/
 |-- backend/
 |   |-- src/job_assistant/
 |   |   |-- api/           FastAPI routes used by the frontend
+|   |   |-- db/            SQLAlchemy records, sessions, and RLS context
+|   |   |-- persistence/   User-scoped transactional repositories
 |   |   |-- models/        Shared data models
 |   |   |-- resume/        CV reading and profile extraction
 |   |   |-- scrapers/      Separate adapters for each job source
 |   |   |-- matching/      Job filtering, ranking, and explanations
 |   |   |-- customizer/    Tailored CV generation
-|   |   `-- storage/       Profile, job, and export storage
+|   |   `-- storage/       Legacy local profile compatibility
 |   |-- tests/             Backend unit and integration tests
 |   |-- UI.py              Temporary legacy Tkinter interface
 |   `-- requirements.txt   Core Python dependencies
@@ -167,8 +177,11 @@ tested independently behind the backend routes.
 
 ## Current Status
 
-CV upload, profile extraction, editable search settings, source selection, and
-job searching are connected through the web interface. Location matching uses
+Verified email/password authentication, session restoration, CV upload, profile
+extraction and persistence, editable search settings, source selection, and
+job searching are connected through the web interface. Raw CV files are
+discarded after extraction; extracted text is stored under the authenticated
+user. Location matching uses
 case-insensitive token or phrase boundaries in the normalized job location;
 remote-only searches require an explicit remote marker in the job location or
 workplace type.

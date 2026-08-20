@@ -101,7 +101,7 @@ Shared model or API changes require the contract-change process documented in
 
 ## Authentication and Data Ownership
 
-Supabase Auth and Postgres are planned in Phase 3.5. The browser sends the
+Supabase Auth and Postgres are implemented by the Phase 3.5 foundation. The browser sends the
 Supabase access token in the `Authorization` header. FastAPI validates the token
 and derives the user ID from its subject; request bodies must never choose a user
 ID.
@@ -128,16 +128,14 @@ CV files are not planned for permanent storage.
 
 ## Backend API Boundaries
 
-Current endpoints:
+Public endpoints:
 
 ```text
 GET  /health
-POST /profiles/extract
 GET  /jobs/sources
-POST /jobs/search
 ```
 
-Planned authenticated endpoints and changes:
+Authenticated endpoints:
 
 ```text
 POST   /profiles/extract                 save extracted text and initial profile
@@ -145,6 +143,11 @@ GET    /profiles/current                 load the confirmed profile
 PUT    /profiles/current                 save profile corrections
 DELETE /profiles/current                 remove profile and stored CV text
 POST   /jobs/search                      return search_id and persist jobs
+```
+
+Planned Phase 4 and 5 endpoints:
+
+```text
 POST   /jobs/rank                        rank jobs from a user-owned search_id
 GET    /jobs/results/{search_id}         restore ranked results
 GET    /jobs/results/{search_id}/csv     export displayed ranked results
@@ -190,10 +193,9 @@ customization rules.
 - Pydantic defines and validates module and API contracts.
 - Requests and BeautifulSoup handle standard sources; Playwright is optional.
 - PyMuPDF and python-docx read CV files.
-- SQLite is the current local storage implementation.
-- Supabase Postgres and Auth are the planned hosted persistence and identity
-  services, introduced through migrations in Phase 3.5.
-- SQLAlchemy repositories and Alembic migrations are planned to isolate database
+- SQLite remains only for legacy compatibility tests.
+- Supabase Postgres and Auth are the hosted persistence and identity services.
+- SQLAlchemy repositories and Alembic migrations isolate database
   details and keep schema changes reviewable.
 - Basic ranking and rules-based customization do not require an LLM.
 - Optional AI dependencies remain separate from core requirements.
@@ -207,8 +209,8 @@ LinkedIn remains optional and requires user-provided, approved API access.
 reaches feature parity. They receive maintenance fixes only; new product features
 belong in the API and Next.js feature directories.
 
-Supabase is a planned decision, not completed work. Before Phase 3.5 or either
-parallel phase begins, both developers must review the relevant plan. Any change
+The Phase 3.5 foundation must be reviewed and merged before either parallel
+phase begins. Any change
 to authentication, persistence, shared models, database schema, public API, or
 the `job_id` handoff must be documented and agreed before implementation.
 

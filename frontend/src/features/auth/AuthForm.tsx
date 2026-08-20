@@ -41,7 +41,11 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         });
         if (authError) throw authError;
         const next = searchParams.get("next");
-        router.replace(next?.startsWith("/") ? next : "/workspace");
+        router.replace(
+          next?.startsWith("/") && !next.startsWith("//")
+            ? next
+            : "/workspace",
+        );
         router.refresh();
       }
     } catch (requestError) {

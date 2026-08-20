@@ -24,9 +24,11 @@ TEST_USER = AuthenticatedUser(
 
 
 class FakeProfilePersistence:
+    current: StoredProfile | None = None
+
     def save_extraction(self, *, profile, source_filename, source_format, **_kwargs):
         timestamp = datetime(2026, 8, 21, tzinfo=UTC)
-        return StoredProfile(
+        self.current = StoredProfile(
             profile_id=UUID("22222222-2222-4222-8222-222222222222"),
             profile=profile,
             source_filename=source_filename,
@@ -34,6 +36,28 @@ class FakeProfilePersistence:
             created_at=timestamp,
             updated_at=timestamp,
         )
+        return self.current
+
+    def load_current(self, **_kwargs):
+        return self.current
+
+    def update_current(self, *, profile, **_kwargs):
+        if self.current is None:
+            return None
+        self.current = StoredProfile(
+            profile_id=self.current.profile_id,
+            profile=profile,
+            source_filename=self.current.source_filename,
+            source_format=self.current.source_format,
+            created_at=self.current.created_at,
+            updated_at=datetime(2026, 8, 22, tzinfo=UTC),
+        )
+        return self.current
+
+    def delete_current(self, **_kwargs):
+        existed = self.current is not None
+        self.current = None
+        return existed
 
 
 def _override_protected_profile() -> None:
@@ -80,6 +104,39 @@ def test_rejects_unsupported_resume_type() -> None:
 
     assert response.status_code == 422
     assert "PDF and DOCX" in response.json()["detail"]
+
+
+def test_profile_routes_require_bearer_authentication() -> None:
+    response = client.get("/profiles/current")
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_current_profile_contract_never_returns_extracted_text() -> None:
+    persistence = FakeProfilePersistence()
+    persistence.save_extraction(
+        profile=profiles_route.Profile(skills=["Python"]),
+        source_filename="synthetic.docx",
+        source_format="docx",
+    )
+    app.dependency_overrides[get_authenticated_user] = lambda: TEST_USER
+    app.dependency_overrides[get_profile_persistence_service] = lambda: persistence
+    try:
+        response = client.get("/profiles/current")
+        rejected_identity = client.put(
+            "/profiles/current",
+            json={"user_id": str(TEST_USER.user_id), "skills": ["FastAPI"]},
+        )
+        deleted = client.delete("/profiles/current")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert response.json()["profile"]["skills"] == ["Python"]
+    assert "extracted_text" not in response.text
+    assert rejected_identity.status_code == 422
+    assert deleted.status_code == 204
 
 
 class RecordingUpload:
