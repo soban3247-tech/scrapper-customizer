@@ -1,5 +1,8 @@
 """API schemas for CV extraction and search suggestions."""
 
+from datetime import datetime
+from uuid import UUID
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from job_assistant.models import Profile
@@ -38,6 +41,20 @@ class ProfileExtractionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     document: ResumeMetadata
+    profile_id: UUID
+    created_at: datetime
+    updated_at: datetime
     profile: Profile
     evidence: ExtractionEvidenceResponse
     suggested_search: SuggestedSearch
+
+
+class CurrentProfileResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    profile_id: UUID
+    profile: Profile
+    source_filename: str
+    source_format: str
+    created_at: datetime
+    updated_at: datetime

@@ -96,11 +96,10 @@ def get_authenticated_user(
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
     ],
-    validator: Annotated[JwtValidator, Depends(get_jwt_validator)],
 ) -> AuthenticatedUser:
     if credentials is None or credentials.scheme.casefold() != "bearer":
         raise _invalid_credentials()
-    return validator.validate(credentials.credentials)
+    return get_jwt_validator().validate(credentials.credentials)
 
 
 AuthenticatedUserDependency = Annotated[

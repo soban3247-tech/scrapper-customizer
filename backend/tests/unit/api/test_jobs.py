@@ -1,10 +1,16 @@
 from datetime import date
+from uuid import UUID
 
 from fastapi.testclient import TestClient
 
 from job_assistant.api.main import app
-from job_assistant.api.routes.jobs import get_scraper_registry
+from job_assistant.api.auth import AuthenticatedUser, get_authenticated_user
+from job_assistant.api.routes.jobs import (
+    get_scraper_registry,
+    get_search_persistence_service,
+)
 from job_assistant.models import Job, SearchConfig
+from job_assistant.persistence import StoredJob, StoredSearch
 from job_assistant.scrapers import ScrapeResult, ScraperCapabilities, ScraperRegistry
 
 
@@ -78,6 +84,32 @@ def _preference_registry() -> ScraperRegistry:
     return ScraperRegistry([PreferenceScraper()])
 
 
+TEST_USER = AuthenticatedUser(
+    user_id=UUID("11111111-1111-4111-8111-111111111111"),
+    claims={"sub": "11111111-1111-4111-8111-111111111111"},
+)
+
+
+class FakeSearchPersistence:
+    def save_search(self, *, jobs, **_kwargs) -> StoredSearch:
+        return StoredSearch(
+            search_id=UUID("22222222-2222-4222-8222-222222222222"),
+            jobs=[
+                StoredJob(
+                    job_id=UUID(int=index + 1),
+                    job=job,
+                )
+                for index, job in enumerate(jobs)
+            ],
+        )
+
+
+def _override_protected_search(registry_factory) -> None:
+    app.dependency_overrides[get_scraper_registry] = registry_factory
+    app.dependency_overrides[get_authenticated_user] = lambda: TEST_USER
+    app.dependency_overrides[get_search_persistence_service] = FakeSearchPersistence
+
+
 def test_lists_registered_sources() -> None:
     app.dependency_overrides[get_scraper_registry] = _fake_registry
     try:
@@ -90,7 +122,7 @@ def test_lists_registered_sources() -> None:
 
 
 def test_searches_with_normalized_config() -> None:
-    app.dependency_overrides[get_scraper_registry] = _fake_registry
+    _override_protected_search(_fake_registry)
     try:
         response = TestClient(app).post(
             "/jobs/search",
@@ -106,12 +138,14 @@ def test_searches_with_normalized_config() -> None:
 
     assert response.status_code == 200
     payload = response.json()
+    assert payload["search_id"] == "22222222-2222-4222-8222-222222222222"
+    assert payload["jobs"][0]["job_id"] == "00000000-0000-0000-0000-000000000001"
     assert payload["jobs"][0]["title"] == "Backend Engineer"
     assert payload["jobs"][0]["tags"] == ["Python", "FastAPI"]
 
 
 def test_search_applies_location_and_remote_only_filters_together() -> None:
-    app.dependency_overrides[get_scraper_registry] = _preference_registry
+    _override_protected_search(_preference_registry)
     try:
         response = TestClient(app).post(
             "/jobs/search",
