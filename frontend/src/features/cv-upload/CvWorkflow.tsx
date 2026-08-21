@@ -10,6 +10,7 @@ import {
   UploadCloud,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -220,6 +221,7 @@ export function CvWorkflow({
         <div className="brand"><BriefcaseBusiness size={21} /><span>JobFit Workspace</span></div>
         <div className="api-state">
           <span>{userEmail}</span>
+          <Link className="text-button" href="/profile">Profile</Link>
           <button className="text-button" onClick={() => void onSignOut()}>Sign out</button>
         </div>
       </header>
