@@ -1,6 +1,9 @@
-import { AlertCircle, ArrowUpRight } from "lucide-react";
+"use client";
+
+import { AlertCircle, ArrowUpRight, Download } from "lucide-react";
 
 import type { JobSearchResponse } from "@/lib/api";
+import { downloadJobsCsv } from "./csv-export";
 
 export function ResultsSection({ results }: { results: JobSearchResponse }) {
   return (
@@ -10,7 +13,18 @@ export function ResultsSection({ results }: { results: JobSearchResponse }) {
           <p className="eyebrow">Normalized results</p>
           <h2>{results.jobs.length} jobs found</h2>
         </div>
-        <span>{results.issues.length} source notices</span>
+        <div className="results-actions">
+          <span>{results.issues.length} source notices</span>
+          {results.jobs.length > 0 && (
+            <button
+              className="export-button"
+              type="button"
+              onClick={() => downloadJobsCsv(results.jobs, results.search_id)}
+            >
+              <Download size={15} /> Export links as CSV
+            </button>
+          )}
+        </div>
       </div>
       {results.issues.map((issue) => (
         <div className="notice" key={`${issue.source_id}-${issue.message}`}>

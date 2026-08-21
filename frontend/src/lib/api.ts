@@ -66,6 +66,7 @@ export type Job = {
   workplace_type: string | null;
   posted_date: string | null;
   apply_url: string;
+  description: string;
   tags: string[];
 };
 
