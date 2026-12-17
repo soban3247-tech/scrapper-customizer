@@ -12,35 +12,16 @@ architecture**. Planned decisions may change during the required phase review in
 
 ## Current Implementation
 
-```text
-Next.js frontend
-    -> current FastAPI routes
-    -> CV extraction or scraper service
-    -> shared Pydantic models
-    -> JSON response to the frontend
-```
+The Next.js workspace uses Supabase Auth. FastAPI validates the bearer token
+for profile and search requests. SQLAlchemy writes user-owned data to Supabase
+Postgres. Alembic manages the schema.
 
-The current web workflow supports CV extraction, editable search settings,
-source selection, and normalized job search. The backend has a local SQLite
-profile repository, but the web workflow does not yet provide authenticated
-profile persistence. Authentication, Supabase, ranking, saved results, CSV
-export, and CV customization are not implemented yet.
-
-## Planned Hosted Flow
-
-```text
-Authenticated user
-    -> Next.js frontend and Supabase Auth session
-    -> FastAPI with bearer access token
-    -> auth and ownership validation
-    -> CV, scraper, matching, storage, or customization service
-    -> Supabase Postgres and shared Pydantic models
-    -> user-owned JSON, CSV, or DOCX response
-```
-
-The frontend handles presentation and browser state. FastAPI handles HTTP,
-validation, ownership, and service orchestration. Supabase Auth provides user
-identity, and Supabase Postgres is the planned hosted database.
+- Uploading a CV saves the extracted text and profile. The raw file is discarded.
+- Profile settings load, update and delete the current profile.
+- Search collects jobs from selected sources, removes duplicate links, applies
+  date, location and remote filters, and saves the run and jobs with stable IDs.
+- The browser exports the displayed jobs as CSV. Restoring a saved run and
+  ranking its jobs are planned for Phase 4.
 
 Business modules must not depend on Next.js, FastAPI, or Supabase-specific HTTP
 APIs. They consume shared models and repository interfaces so they remain
@@ -55,7 +36,9 @@ frontend/
     src/features/
         cv-upload/                 Upload and profile review UI
         job-search/                Search configuration UI
-        job-results/               Ranked results UI (planned Phase 4)
+        auth/                      Sign-in and session handling
+        profile/                   Saved profile settings
+        results/                   Current job list and browser CSV export
         cv-customizer/             CV preview and export UI (planned Phase 5)
     src/lib/                       FastAPI client and frontend helpers
 
@@ -68,7 +51,9 @@ backend/
         resume/                    PDF/DOCX reading and profile extraction
         scrapers/                  One adapter per job source
         matching/                  Filtering and scoring (planned Phase 4)
-        storage/                   Current SQLite and planned Postgres repositories
+        db/                        SQLAlchemy records and row-level security context
+        persistence/               Profile and search services
+        storage/                   Legacy SQLite compatibility
         customizer/                CV tailoring (planned Phase 5)
     tests/                         Unit and integration tests
     UI.py                          Temporary Tkinter compatibility app
@@ -76,8 +61,8 @@ backend/
     requirements-ai.txt           Optional AI dependencies
 
 docs/                              Project documentation
-templates/                         Version-controlled CV templates
-data/                              Current local SQLite files
+templates/                         Template assets (DOCX planned)
+data/                              Legacy local SQLite files
 uploads/                           Private local uploads, not committed
 outputs/                           Generated local files, not committed
 ```
@@ -87,12 +72,12 @@ outputs/                           Generated local files, not committed
 - Every scraper accepts `SearchConfig` and returns normalized `Job` objects.
 - The scraper registry isolates failures so one source cannot stop the others.
 - CV parsing produces a validated `Profile` that the user can correct.
-- Matching consumes a confirmed `Profile` and normalized `Job` and produces a
+- Planned matching consumes a confirmed `Profile` and normalized `Job` and produces a
   `MatchResult`.
-- Customization consumes confirmed CV facts, stored source text, and one selected
+- Planned customization consumes confirmed CV facts, stored source text, and one selected
   job; it does not call the ranking algorithm.
 - The persisted `job_id` is the planned Phase 4 to Phase 5 handoff.
-- Storage modules own database and export details behind repository interfaces.
+- Persistence services handle database operations. The current CSV export runs in Next.js.
 - API routes call services; they do not contain extraction, scraping, ranking, or
   customization algorithms.
 
@@ -111,20 +96,13 @@ with verified email is the initial sign-in method. Local unit tests use syntheti
 JWT keys and CI uses a disposable PostgreSQL service, so neither environment
 requires or mutates the shared project.
 
-Planned user-owned data boundaries are:
+Each user has one current profile and its extracted CV text. Deleting the
+profile removes the text and associated matches. Search runs and jobs remain
+separate. The retention target is 90 days. Automatic expiry still needs
+verification. The matches table exists and Phase 4 will populate it.
 
-- One current confirmed profile and extracted CV text per user.
-- Search runs belonging to the user who initiated them.
-- Normalized jobs and match results belonging to a search run.
-- Generated drafts kept in browser state for the MVP.
-- Generated DOCX files returned as downloads rather than retained permanently.
-- Search runs, jobs, and matches retained for 90 days unless the account is
-  deleted earlier.
-
-Extracted CV text is sensitive personal data. FastAPI queries and Supabase Row
-Level Security must prevent cross-user access. Profile deletion must also remove
-the user's stored CV text according to the final migration policy. Raw uploaded
-CV files are not planned for permanent storage.
+Phase 5 will keep drafts in browser state and return DOCX downloads without
+retaining generated files.
 
 ## Backend API Boundaries
 

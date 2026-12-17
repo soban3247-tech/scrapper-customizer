@@ -23,8 +23,7 @@ before starting Phase 3.5, Phase 4, or Phase 5.
 ## Phase 1: Core Models and Scraper Refactor
 
 - [x] Define Pydantic models for `Profile`, `Job`, `SearchConfig`, and `MatchResult`
-- [x] Define one common interface for all scraper modules, if any of these are not compatible with the others in terms of interface the interface should be handled in such a way that each of them may have their own interface so they could be switched through UI on runtime on the click of button.
-Remember their could be more of these job platforms added from where we could scrape links, so key it the way so that more could be added later without causing errors.
+- [x] Define a shared scraper interface with source-specific settings and runtime selection
 - [x] Move each scraper from `UI.py` into its own file
   - [x] Create the Remotive adapter
   - [x] Create the Arbeitnow adapter
@@ -50,7 +49,7 @@ Remember their could be more of these job platforms added from where we could sc
 - [x] Start with a local skill dictionary and explainable matching rules
 - [x] Show the extracted profile in an editable form
 - [x] Validate the corrected profile with Pydantic
-- [x] Save the profile in SQLite for later sessions
+- [x] Implement the legacy SQLite profile repository (web storage is in Phase 3.5)
 - [x] Add parser and extraction tests using sample CVs
 
 **Outcome:** The user can upload a CV and confirm an accurate profile.
@@ -90,7 +89,7 @@ tested contracts and persistence foundation.
 
 Phase 3.5 uses one shared hosted Supabase project and database. The MVP supports
 verified email/password sign-in, one current profile per user, extracted CV text
-retained with that profile, and 90-day search history. Raw uploads and generated
+retained with that profile, and saved searches. Raw uploads and generated
 documents are not retained. CI uses a disposable PostgreSQL service and must
 never connect to the shared Supabase project.
 
@@ -99,7 +98,9 @@ described in [IMPLEMENTATION_ORDER.md](IMPLEMENTATION_ORDER.md).
 
 ## Phase 4: Filtering, Ranking, and Results
 
-- [ ] Persist each search and return a stable `search_id`
+Follow the [Phase 4 work plan](IMPLEMENTATION_ORDER.md#phase-4-work-plan).
+
+- [x] Persist each search and return a stable `search_id`
 - [ ] Remove jobs with no meaningful title, domain, or skill relationship
 - [ ] Calculate a 0-100 score using title, skills, domain, preferences, and recency
 - [ ] Limit the effect of repeated keywords
@@ -107,8 +108,11 @@ described in [IMPLEMENTATION_ORDER.md](IMPLEMENTATION_ORDER.md).
 - [ ] Sort results from highest to lowest score
 - [ ] Add `POST /jobs/rank` and `GET /jobs/results/{search_id}` routes
 - [ ] Display results in a Next.js searchable table with application links
-- [ ] Save normalized jobs and match details to Supabase Postgres
-- [ ] Export the displayed results to CSV
+- [x] Save normalized jobs to Supabase Postgres with stable job IDs
+- [x] Filter by date, location and remote preference
+- [x] Export the current unranked list to CSV in the browser
+- [ ] Save scores and explanations for each retained job
+- [ ] Export ranked results with the same filters and order as the table
 - [ ] Expose the selected persisted `job_id` to the customization feature
 - [ ] Add ranking tests for strong, weak, and unrelated job descriptions
 
@@ -134,6 +138,7 @@ described in [IMPLEMENTATION_ORDER.md](IMPLEMENTATION_ORDER.md).
 
 ## Phase 6: Integration and MVP Release
 
+- [ ] Verify or implement automatic cleanup for the 90-day search history policy
 - [ ] Connect the full upload-to-export workflow
 - [ ] Preserve progress while the user moves between screens
 - [ ] Add clear empty, loading, success, and failure states

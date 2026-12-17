@@ -1,17 +1,12 @@
 # Job Scraper and CV Customizer
 
-A web application that reads a CV, extracts the candidate's skills and target
-roles, searches selected job sources, and displays normalized application links.
-Future phases will rank the jobs and generate a tailored CV for a selected role.
+Sign in with a verified email, upload a PDF or DOCX CV, and review the extracted
+profile. Edit saved details on the profile page or adjust the current search in
+the workspace. Choose from seven job sources, open postings, or download the
+displayed jobs as CSV.
 
-## How It Works
-
-1. The user uploads a PDF or DOCX CV in the Next.js frontend.
-2. The FastAPI backend extracts skills, job titles, experience, education, and domain.
-3. The user reviews the extracted profile and edits the job-search settings.
-4. The user selects job sources and starts the search.
-5. Each scraper returns jobs in one shared format for the frontend to display.
-6. Planned modules will rank jobs, explain each score, and customize the CV.
+Searches and jobs are saved to your account. Reopening past results, ranking
+jobs by fit, and generating a tailored CV are planned.
 
 See [Architecture](docs/ARCHITECTURE.md), [Development Plan](docs/PLAN.md), and
 [Implementation Order](docs/IMPLEMENTATION_ORDER.md) for design decisions,
@@ -130,6 +125,10 @@ Run backend tests from the repository root:
 uv run pytest -c backend/pytest.ini
 ```
 
+PostgreSQL ownership tests skip without `TEST_DATABASE_URL`. Use a disposable
+test database as in [CI](.github/workflows/ci.yml). Keep the shared Supabase
+database out of test runs.
+
 Check the frontend from the repository root:
 
 ```powershell
@@ -151,8 +150,8 @@ scrapper-customizer/
 |   |   |-- models/        Shared data models
 |   |   |-- resume/        CV reading and profile extraction
 |   |   |-- scrapers/      Separate adapters for each job source
-|   |   |-- matching/      Job filtering, ranking, and explanations
-|   |   |-- customizer/    Tailored CV generation
+|   |   |-- matching/      Planned job ranking and explanations
+|   |   |-- customizer/    Planned tailored CV generation
 |   |   `-- storage/       Legacy local profile compatibility
 |   |-- tests/             Backend unit and integration tests
 |   |-- UI.py              Temporary legacy Tkinter interface
@@ -163,7 +162,7 @@ scrapper-customizer/
 |   |-- src/lib/           FastAPI client and shared utilities
 |   `-- package.json       Frontend dependencies and commands
 |-- docs/                  Architecture and development plan
-|-- templates/             CV templates
+|-- templates/             Template assets (DOCX templates planned)
 |-- data/                  Local database files (not committed)
 |-- uploads/               Uploaded CVs (not committed)
 |-- outputs/               Generated files and exports (not committed)
@@ -175,19 +174,7 @@ The modules are intentionally separate: the frontend calls the API, while CV
 extraction, scraping, matching, customization, and storage can be developed and
 tested independently behind the backend routes.
 
-## Current Status
-
-Verified email/password authentication, session restoration, CV upload, profile
-extraction and persistence, editable search settings, source selection, and
-job searching are connected through the web interface. Raw CV files are
-discarded after extraction; extracted text is stored under the authenticated
-user. Location matching uses
-case-insensitive token or phrase boundaries in the normalized job location;
-remote-only searches require an explicit remote marker in the job location or
-workplace type.
-Relevance filtering,
-explainable ranking, CSV export, and tailored CV generation are later phases and
-should not be considered complete yet.
+## Legacy interface
 
 The legacy Tkinter application can still be started from the repository root:
 
