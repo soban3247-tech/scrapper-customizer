@@ -19,6 +19,9 @@ export type SuggestedSearch = {
 
 export type ProfileExtraction = {
   document: { filename: string; format: string; page_count: number | null };
+  profile_id: string;
+  created_at: string;
+  updated_at: string;
   profile: Profile;
   evidence: {
     skill_matches: Record<string, string[]>;
@@ -28,6 +31,15 @@ export type ProfileExtraction = {
     domain_scores: Record<string, number>;
   };
   suggested_search: SuggestedSearch;
+};
+
+export type CurrentProfile = {
+  profile_id: string;
+  profile: Profile;
+  source_filename: string;
+  source_format: string;
+  created_at: string;
+  updated_at: string;
 };
 
 export type ConfigField = {
@@ -45,6 +57,7 @@ export type SourceDescriptor = {
 };
 
 export type Job = {
+  job_id: string;
   source: string;
   source_job_id: string | null;
   title: string;
@@ -53,10 +66,12 @@ export type Job = {
   workplace_type: string | null;
   posted_date: string | null;
   apply_url: string;
+  description: string;
   tags: string[];
 };
 
 export type JobSearchResponse = {
+  search_id: string;
   jobs: Job[];
   issues: Array<{ source_id: string; message: string; fatal: boolean }>;
   missing_date_count: number;
@@ -91,23 +106,70 @@ async function readResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export async function extractCv(file: File): Promise<ProfileExtraction> {
+function bearerHeaders(accessToken: string, headers?: HeadersInit): Headers {
+  const result = new Headers(headers);
+  result.set("Authorization", `Bearer ${accessToken}`);
+  return result;
+}
+
+export async function extractCv(
+  file: File,
+  accessToken: string,
+): Promise<ProfileExtraction> {
   const formData = new FormData();
   formData.append("file", file);
   return readResponse<ProfileExtraction>(
-    await fetch(`${API_URL}/profiles/extract`, { method: "POST", body: formData }),
+    await fetch(`${API_URL}/profiles/extract`, {
+      method: "POST",
+      headers: bearerHeaders(accessToken),
+      body: formData,
+    }),
   );
+}
+
+export async function loadCurrentProfile(
+  accessToken: string,
+): Promise<CurrentProfile | null> {
+  const response = await fetch(`${API_URL}/profiles/current`, {
+    headers: bearerHeaders(accessToken),
+  });
+  if (response.status === 404) return null;
+  return readResponse<CurrentProfile>(response);
+}
+
+export async function updateCurrentProfile(
+  profile: Profile,
+  accessToken: string,
+): Promise<CurrentProfile> {
+  return readResponse<CurrentProfile>(
+    await fetch(`${API_URL}/profiles/current`, {
+      method: "PUT",
+      headers: bearerHeaders(accessToken, { "Content-Type": "application/json" }),
+      body: JSON.stringify(profile),
+    }),
+  );
+}
+
+export async function deleteCurrentProfile(accessToken: string): Promise<void> {
+  const response = await fetch(`${API_URL}/profiles/current`, {
+    method: "DELETE",
+    headers: bearerHeaders(accessToken),
+  });
+  if (!response.ok) await readResponse<never>(response);
 }
 
 export async function loadSources(): Promise<SourceDescriptor[]> {
   return readResponse<SourceDescriptor[]>(await fetch(`${API_URL}/jobs/sources`));
 }
 
-export async function searchJobs(payload: Record<string, unknown>): Promise<JobSearchResponse> {
+export async function searchJobs(
+  payload: Record<string, unknown>,
+  accessToken: string,
+): Promise<JobSearchResponse> {
   return readResponse<JobSearchResponse>(
     await fetch(`${API_URL}/jobs/search`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: bearerHeaders(accessToken, { "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     }),
   );

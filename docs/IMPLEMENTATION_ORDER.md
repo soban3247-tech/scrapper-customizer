@@ -10,133 +10,90 @@ without silently changing shared contracts or repeatedly editing the same files.
 [PLAN.md](PLAN.md) remains the checklist for implementation status, while this
 document controls work order, ownership, and integration.
 
-## Current State
+## Start with the shared foundation
 
-The repository currently supports:
+Phase 3.5 was developed on `arthitecture/architecture_migration_branch` and
+reconciled with `main` on `codex/reconcile-main`.
+See [the checklist](PLAN.md) for feature status and [the architecture](ARCHITECTURE.md)
+for current routes. Keep legacy desktop cleanup separate.
 
-- PDF and DOCX upload with local, rule-based profile extraction.
-- Editable search settings in the Next.js interface.
-- FastAPI source discovery and normalized multi-source job search.
-- Local SQLite profile storage in the backend module.
+1. Review the integration branch against `main`. The merge joined the two
+   histories after verifying that upstream commit `4c3de5c` and migration
+   baseline `7db3e79` had identical file trees. The seven later migration
+   commits remain in the integration branch history.
+2. Run the [project checks](../README.md#test-the-project), including database
+   ownership tests against disposable Postgres. Verify sign-in, upload, profile
+   edits, search and CSV with synthetic data. Review and merge the foundation.
+3. Both developers should confirm scope, ownership, fixtures and acceptance
+   tests before starting each phase. Record contract changes in the decision
+   log and update the plan and architecture before implementation.
 
-The following are not implemented yet:
+## Phase 4 work plan
 
-- Authenticated users and user-owned hosted data.
-- The confirmed-profile web API and restored frontend sessions.
-- Supabase Postgres persistence or database migrations.
-- Job filtering, ranking, explanations, saved results, and CSV export.
-- CV customization, editable previews, and DOCX export.
+Use one small, independently testable change per step. Start with ranking.
+Phase 5 can proceed in parallel from the same reviewed base using sample jobs.
 
-The remaining legacy UI cleanup in Phase 3 is independent and must not be mixed
-into the Phase 4 or Phase 5 feature branches.
+1. **Agree on examples.** Use one synthetic profile and strong, weak and
+   unrelated jobs. Decide how to handle missing dates, sparse descriptions,
+   ties and differences between search edits and saved profile facts.
+   Review the earlier ranking tests in commit `078ab40` for reusable cases.
+2. **Build the local scorer.** In `matching/`, check title, domain or skill
+   relevance first. Score retained jobs from 0 to 100 using distinct skills,
+   title, domain, preferences and recency. Return component scores, matched
+   and missing skills and a plain-language explanation. Test ordering,
+   repeated keywords and missing data without network or AI calls.
+3. **Save and reopen rankings.** Implement the two ranking routes below.
+   Load the signed-in user's profile and stored jobs. Save scores and evidence
+   with the algorithm version. Repeat ranking without duplicate rows. Agree
+   how to handle changed profiles and distinguish an empty ranking from a
+   search that has never been ranked. Test access with a second user.
+4. **Connect the results page.** Extend `frontend/src/features/results/`.
+   Show ranked rows, explanations, skill gaps and application links. Support
+   text filtering and a way to reopen a run by search ID after refresh.
+   Keep the original jobs accessible if ranking fails.
+5. **Finish export and selection.** Extend the current CSV behavior to match
+   the ranked table and planned export contract. Test filtered order, quotes,
+   line breaks and formula-like cells. Pass the selected stored ID through
+   `onCustomize(jobId)`. Verify the ID resolves to the same user's job.
 
-## Required Work Order
+### Persistence boundaries
 
-```text
-Clean, reviewed base branch
-            |
-            v
-Shared foundation: Supabase Auth, Postgres, contracts, frontend boundaries
-            |
-            +-------------------------------+
-            |                               |
-            v                               v
-Developer A: Phase 4              Developer B: Phase 5
-ranking and job results            customization and DOCX
-            |                               |
-            +---------------+---------------+
-                            v
-                 Phase 4/5 integration
-                            |
-                            v
-                       Phase 6 work
-```
-
-Phases 4 and 5 may start in parallel only after the shared foundation is merged
-and both developers create their branches from the same base commit.
-
-## Before Starting Any Phase
-
-Both developers must complete this checklist together:
-
-- [ ] Re-read the relevant section of [PLAN.md](PLAN.md).
-- [ ] Confirm the phase goal, exclusions, API contract, and data ownership.
-- [ ] Review any decisions recorded since the previous phase.
-- [ ] Confirm that required foundation work is merged and tested.
-- [ ] Confirm branch names and file ownership.
-- [ ] Agree on acceptance tests and sample fixtures.
-- [ ] Record approved changes in the decision log below.
-- [ ] Update PLAN or ARCHITECTURE first if the agreed behavior has changed.
-
-Do not start implementation while a shared contract is still under discussion.
-
-## Stage 1: Shared Foundation
-
-Target integration branch: `foundation/supabase-auth-persistence`
-
-This stage is planned work and does not describe the current implementation.
-Use two short child branches so both developers can contribute without sharing a
-working branch:
-
-| Owner | Branch | Responsibilities |
-| --- | --- | --- |
-| Developer A | `foundation/backend-auth-persistence` | FastAPI JWT validation, SQLAlchemy and Alembic setup, Supabase Postgres repositories, profile ownership, and backend tests |
-| Developer B | `foundation/frontend-auth-boundaries` | Supabase sign-in/session UI, bearer-token API client, and separation of the current workflow into feature components |
-
-Merge both child branches into `foundation/supabase-auth-persistence`, run the
-foundation acceptance tests, and then merge that branch into `main` before
-creating either phase branch.
-
-### Foundation Implementation Order
-
-1. Freeze `Profile`, `Job`, `SearchConfig`, and `MatchResult` as the shared
-   contracts for both phases.
-2. Define the planned request and response schemas listed under API contracts.
-3. Add Supabase authentication to Next.js and verify its bearer JWT in FastAPI.
-4. Use the JWT subject as the application `user_id`; never accept a user ID from
-   request data.
-5. Add SQLAlchemy repositories, a Supabase Postgres connection, and Alembic
-   migrations for profiles, search runs, jobs, and matches.
-6. Save the validated profile and extracted CV text under the authenticated user.
-7. Complete load, update, and delete operations for the current profile.
-8. Split the current combined frontend workflow into `cv-upload`, `job-search`,
-   and `job-results` feature boundaries without changing behavior.
-9. Confirm that no Supabase service-role key or LLM key reaches browser code.
-
-### Planned Persistence Boundaries
-
-- `profiles`: one current profile per user, including validated profile JSON,
-  extracted CV text, source filename, and update time.
+- `profiles`: one current validated profile per user.
+- `resume_texts`: extracted CV text, source metadata, and content hash linked
+  one-to-one with the current profile.
 - `search_runs`: user-owned search configuration and creation time.
 - `jobs`: normalized jobs belonging to a search run.
 - `matches`: score and explanation belonging to a stored job.
 - Generated DOCX files are returned to the user and are not retained for the MVP.
 
+The application uses one shared hosted Supabase project/database. The retention
+policy targets 90 days for searches, jobs and matches. Verify expiry before release. CI uses a disposable PostgreSQL
+service and does not use shared-project credentials.
+
 Extracted CV text is sensitive personal data. Every read, write, update, export,
 and delete must be scoped to the authenticated user. Supabase Row Level Security
 provides defense in depth; FastAPI must still enforce ownership in its queries.
 
-## Planned API Contracts
+## API contracts
 
-All endpoints below, except those marked current, require `Authorization: Bearer
-<access-token>` after the shared foundation is implemented.
+All routes listed below require a bearer token once implemented. Current routes
+already require one.
 
 ### Profiles
 
-- `POST /profiles/extract` (current, authentication planned): accepts a PDF or
-  DOCX, extracts a `Profile`, and plans to save the extracted text and initial
-  profile for the authenticated user.
-- `GET /profiles/current` (planned): returns the authenticated user's saved
+- `POST /profiles/extract` (current): accepts a PDF or DOCX, extracts a
+  `Profile`, and transactionally saves the extracted text and initial profile.
+- `GET /profiles/current` (current): returns the authenticated user's saved
   profile, but never returns the stored raw CV text to the browser.
-- `PUT /profiles/current` (planned): validates and saves user corrections to the
+- `PUT /profiles/current` (current): validates and saves user corrections to the
   current profile without replacing the stored CV text.
-- `DELETE /profiles/current` (planned): deletes the user's profile and stored CV
-  text, with dependent searches and results handled by the database policy.
+- `DELETE /profiles/current` (current): deletes the user's profile and stored CV
+  text plus dependent matches. Search history remains separate.
 
 ### Search and Ranking
 
-- `POST /jobs/search` (current, response extension planned): runs selected
-  scrapers; the planned response adds `search_id` and persists normalized jobs.
+- `POST /jobs/search` (current): runs selected scrapers, returns `search_id` and
+  stable `job_id` values, and persists the normalized jobs.
 - `POST /jobs/rank` (planned): accepts `search_id`, loads the user's confirmed
   profile and stored jobs, and returns ordered `MatchResult` objects.
 - `GET /jobs/results/{search_id}` (planned): restores one user-owned ranked run.
@@ -166,7 +123,7 @@ Developer A owns the feature end to end:
 - Repeated-keyword limits, matched and missing skills, and explanations.
 - Search-run, job, and match repositories plus CSV export.
 - Ranking and result endpoints under `/jobs`.
-- The `frontend/src/features/job-results/` feature.
+- The `frontend/src/features/results/` feature.
 - A stable `onCustomize(jobId)` handoff for Phase 5.
 
 Developer A must not implement CV rewriting, template rendering, or customizer
@@ -223,7 +180,7 @@ results table beyond the agreed `onCustomize(jobId)` integration point.
 | --- | --- |
 | `backend/src/job_assistant/matching/` and Phase 4 tests | Developer A |
 | Job-result storage/export and `/jobs` ranking routes | Developer A |
-| `frontend/src/features/job-results/` | Developer A |
+| `frontend/src/features/results/` | Developer A |
 | `backend/src/job_assistant/customizer/` and Phase 5 tests | Developer B |
 | `/resumes` routes, schemas, and DOCX templates | Developer B |
 | `frontend/src/features/cv-customizer/` | Developer B |
@@ -235,11 +192,10 @@ large feature PR.
 
 ## Git and Merge Order
 
-1. Commit or remove unrelated local files before creating team branches.
-2. Merge both foundation child branches into
-   `foundation/supabase-auth-persistence`.
-3. Merge the tested foundation branch into `main`.
-4. Create both phase branches from that same `main` commit.
+1. Complete the foundation review and merge described above.
+2. Keep unrelated local files out of feature commits.
+3. Confirm the shared base commit on `main`.
+4. Create both phase branches from that commit.
 5. Each developer opens a draft PR early and keeps its contract notes current.
 6. Merge current `main` into long-running shared branches; do not force-push a
    rebased branch after review has begun.
@@ -286,8 +242,8 @@ Before Phase 4 and Phase 5 are considered integrated:
 
 ## Decision Log
 
-The entries below record current planning decisions. Both developers must confirm
-them during the shared foundation review.
+The entries below preserve the original decisions and approval status. Record
+new decisions separately.
 
 | Date | Decision | Reason | Approval status |
 | --- | --- | --- | --- |
@@ -295,6 +251,9 @@ them during the shared foundation review.
 | 2026-08-15 | Store extracted CV text, not the uploaded file | Phase 5 needs original content while avoiding permanent raw-file retention | Project owner accepted; team review required |
 | 2026-08-15 | Run Phase 4 and Phase 5 in parallel after a shared foundation | Stable IDs and contracts remove the algorithm dependency between the phases | Project owner accepted; team review required |
 | 2026-08-15 | Make rules mode mandatory and LLM rewriting optional | The workflow remains usable without cost while allowing improved wording | Project owner accepted; team review required |
+| 2026-08-21 | Use one shared Supabase project/database for the current MVP stage | Separate persistent environments are unnecessary at the current scale | Project owner accepted |
+| 2026-08-21 | Use verified email/password and one current profile per user | Keeps the first authenticated workflow simple and ownership unambiguous | Working default accepted for implementation |
+| 2026-08-21 | Retain search history for 90 days and retain no raw/generated files | Supports later sessions while minimizing sensitive and generated data | Working default accepted for implementation |
 
 Add future decisions using this format:
 

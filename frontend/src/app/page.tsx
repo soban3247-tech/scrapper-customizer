@@ -1,5 +1,5 @@
-import { CvWorkflow } from "@/features/cv-upload/CvWorkflow";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return <CvWorkflow />;
+  redirect("/workspace");
 }
