@@ -106,6 +106,8 @@ already require one.
 - `GET /resumes/templates` (current): lists Classic and Modern.
 - `POST /resumes/customize` (current): accepts `search_id` and `stack`; it loads the authenticated user's profile, stored CV text,
   and all jobs in the selected group and returns an editable structured draft plus warnings.
+- `POST /resumes/preview?page=1` (current) renders a PNG from the same PDF as
+  the download. Page count and actual page number are returned in headers.
 - `POST /resumes/export` (current): validates the group, edited draft and template choice
   and returns PDF or DOCX.
 

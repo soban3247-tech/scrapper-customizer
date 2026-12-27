@@ -69,7 +69,18 @@ def test_generate_edit_and_export_owned_group_with_both_templates(tmp_path, monk
         assert doc.styles["Normal"].font.name == font
         assert doc.paragraphs[-1].text == "Reviewed CV wording."
 
+    preview = {**group, "template_id": "modern", "draft": result["draft"]}
+    page = client.post("/resumes/preview", json=preview)
+    assert page.status_code == 200
+    assert page.headers["X-Page-Count"] == "1"
+    assert page.headers["Cache-Control"] == "no-store"
+    assert page.content.startswith(b"\x89PNG")
+    preview["draft"]["body"] = "Example project\n" * 130
+    second = client.post("/resumes/preview?page=2", json=preview)
+    assert int(second.headers["X-Page-Count"]) > 1
+    assert second.headers["X-Page-Number"] == "2"
     active_user = UUID(int=2)
+    assert client.post("/resumes/preview", json=preview).status_code == 404
     assert client.post("/resumes/customize", json=group).status_code == 404
     assert client.post("/resumes/export", json=payload).status_code == 404
 

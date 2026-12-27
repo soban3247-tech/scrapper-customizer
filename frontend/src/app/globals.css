@@ -177,3 +177,15 @@ input[readonly] { background: #f7f9f8; color: var(--muted); }
 .cv-preview > button { justify-self: start; }
 .cv-classic input, .cv-classic textarea { font-family: Arial, sans-serif; }
 .cv-modern legend { color: #17634e; font-weight: 700; }
+
+.cv-workbench { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); align-items: start; gap: 16px; }
+.cv-workbench details { overflow-wrap: anywhere; }
+.cv-workbench .results-actions { flex-wrap: wrap; }
+.pdf-proof { min-width: 0; padding: 12px; background: #e9eeec; border-radius: 7px; }
+.pdf-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; font-size: 13px; }
+.pdf-controls strong { margin-right: auto; }
+.pdf-controls button { padding: 5px 9px; border-radius: 4px; background: white; border: 1px solid var(--line); }
+.pdf-proof img { display: block; width: 100%; height: auto; box-shadow: 0 1px 5px #14281f24; }
+@media (max-width: 850px) {
+  .cv-workbench { grid-template-columns: minmax(0, 1fr); }
+}

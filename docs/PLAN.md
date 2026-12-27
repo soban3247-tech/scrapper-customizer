@@ -139,7 +139,7 @@ Follow the [Phase 4 work plan](IMPLEMENTATION_ORDER.md#phase-4-work-plan).
 - [x] Review and remove extracted links in the draft
 - [x] Prioritize projects where recognizable headings and bullets establish boundaries
 - [x] Offer selectable-text sans-serif PDF and editable DOCX with clickable links
-- [ ] Add a rendered PDF preview, page count and overflow feedback
+- [x] Show a live PDF preview with page count and navigation for longer drafts
 - [ ] Evaluate LaTeX templates against the in-process PDF renderer for layout fidelity
 - [ ] Tailor summary and experience bullets using traceable CV evidence
 

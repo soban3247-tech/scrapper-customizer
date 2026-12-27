@@ -45,6 +45,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Page-Count", "X-Page-Number"],
 )
 app.include_router(health_router)
 app.include_router(profiles_router)

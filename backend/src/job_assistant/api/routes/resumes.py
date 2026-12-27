@@ -3,6 +3,7 @@
 from typing import Literal
 from uuid import UUID
 
+import pymupdf
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -31,10 +32,12 @@ class ComparisonRequest(GroupRequest):
     draft: CvDraft
 
 
-class ExportRequest(GroupRequest):
-    output_format: Literal["docx", "pdf"] = "docx"
+class PreviewRequest(ComparisonRequest):
     template_id: TemplateId
-    draft: CvDraft
+
+
+class ExportRequest(PreviewRequest):
+    output_format: Literal["docx", "pdf"] = "docx"
 
 
 class DraftResponse(BaseModel):
@@ -91,6 +94,30 @@ def compare(payload: ComparisonRequest, user: AuthenticatedUserDependency,
     profile, original, _ = current
     edited = "\n".join([payload.draft.skills, payload.draft.body])
     return compare_skills(jobs, original, edited, profile.skills)
+
+
+@router.post("/preview", response_class=Response)
+def preview(
+    payload: PreviewRequest,
+    user: AuthenticatedUserDependency,
+    searches: SearchServiceDependency,
+    page: int = 1,
+) -> Response:
+    """Render only the requested page of the same PDF used for download."""
+    _group_jobs(payload, user, searches)
+    data = render_pdf(payload.draft, payload.template_id)
+    with pymupdf.open(stream=data, filetype="pdf") as document:
+        page_number = max(1, min(page, document.page_count))
+        image = document[page_number - 1].get_pixmap(dpi=144)
+        return Response(
+            image.tobytes("png"),
+            media_type="image/png",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Page-Count": str(document.page_count),
+                "X-Page-Number": str(page_number),
+            },
+        )
 
 
 @router.post("/export")

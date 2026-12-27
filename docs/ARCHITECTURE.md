@@ -128,7 +128,7 @@ POST   /jobs/search                      return search_id and persist jobs
 The authenticated `GET /jobs/results` lists recent searches and
 `GET /jobs/results/{search_id}` restores one owned run.
 
-The group CV editor uses four authenticated routes. The rank and CSV routes below remain planned.
+The group CV editor uses five authenticated routes. The rank and CSV routes below remain planned.
 
 ```text
 POST   /jobs/rank                        rank jobs from a user-owned search_id
@@ -136,6 +136,7 @@ GET    /jobs/results/{search_id}/csv     export displayed ranked results
 GET    /resumes/templates                list Classic and Modern templates
 POST   /resumes/customize                create an editable structured draft
 POST   /resumes/compare                  compare skill coverage per posting
+POST   /resumes/preview                  render a page of the current PDF
 POST   /resumes/export                   return PDF or DOCX
 ```
 

@@ -257,3 +257,20 @@ export async function exportGroupCv(
   if (!response.ok) await readResponse<never>(response);
   return response.blob();
 }
+
+export async function previewGroupCv(
+  group: CvGroup, templateId: string, draft: CvDraft, token: string, page: number, signal: AbortSignal,
+) {
+  const response = await fetch(`${API_URL}/resumes/preview?page=${page}`, {
+    method: "POST",
+    headers: bearerHeaders(token, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ ...group, template_id: templateId, draft }),
+    signal,
+  });
+  if (!response.ok) await readResponse<never>(response);
+  return {
+    image: await response.blob(),
+    count: Number(response.headers.get("X-Page-Count")) || 1,
+    page: Number(response.headers.get("X-Page-Number")) || 1,
+  };
+}
