@@ -104,6 +104,7 @@ async def extract_cv_profile(
             user_id=user.user_id,
             profile=extraction.profile,
             extracted_text=document.text,
+            content=document.content,
             source_filename=document.filename,
             source_format=document.format.value,
         )

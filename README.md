@@ -7,7 +7,10 @@ displayed jobs as CSV.
 
 Searches and jobs are saved to your account. Results are grouped by stack and
 ranked by the reviewed search title, CV-based queries and skills. Use Load saved
-searches to reopen earlier rankings. One reusable CV per selected group is planned.
+searches to reopen earlier rankings. Choose Generate CV on a group, edit the
+draft, compare skill coverage per job, and download a PDF or Word document.
+Run the database upgrade below before using structured CV uploads. Re-upload
+older CVs to recover embedded links that were absent from their saved text.
 
 See [Architecture](docs/ARCHITECTURE.md), [Development Plan](docs/PLAN.md), and
 [Implementation Order](docs/IMPLEMENTATION_ORDER.md) for design decisions,
@@ -163,7 +166,7 @@ scrapper-customizer/
 |   |-- src/lib/           FastAPI client and shared utilities
 |   `-- package.json       Frontend dependencies and commands
 |-- docs/                  Architecture and development plan
-|-- templates/             Template assets (DOCX templates planned)
+|-- templates/             Template assets and fixtures
 |-- data/                  Local database files (not committed)
 |-- uploads/               Uploaded CVs (not committed)
 |-- outputs/               Generated files and exports (not committed)

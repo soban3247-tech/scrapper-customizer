@@ -96,9 +96,21 @@ never connect to the shared Supabase project.
 After this phase is merged, Phase 4 and Phase 5 may be developed in parallel as
 described in [IMPLEMENTATION_ORDER.md](IMPLEMENTATION_ORDER.md).
 
+## Structured CV extraction
+
+- [x] Parse ordered CV sections and keep original text for older uploads
+- [x] Save PDF annotations and DOCX hyperlinks with labels and destinations
+- [x] Retain visible web addresses and email links where detectable
+- [ ] Extract individual employment records and dates for field-level editing
+- [ ] Allow corrections to link labels and destinations during upload review
+
 ## Phase 4: Stack Groups and Ranked Results
 
 Follow the [Phase 4 work plan](IMPLEMENTATION_ORDER.md#phase-4-work-plan).
+
+- [x] Combine up to two relevant disciplines per posting, with skill and tag fallbacks
+- [x] Compare original and edited CV skill coverage against each group posting
+- [ ] Distinguish required and preferred qualifications and evaluate against labeled examples
 
 - [x] Persist each search and return a stable `search_id`
 - [ ] Remove jobs with no meaningful title, domain, or skill relationship
@@ -117,26 +129,33 @@ Follow the [Phase 4 work plan](IMPLEMENTATION_ORDER.md#phase-4-work-plan).
 - [x] Export the grouped list in display order to CSV in the browser
 - [x] Save versioned stack, score, and matching evidence with each run
 - [ ] Export ranked results with the same filters and order as the table
-- [ ] Expose the saved group identified by `search_id` and `stack` to the customization feature
+- [x] Expose the saved group identified by `search_id` and `stack` to the customization feature
 - [x] Add ranking tests for strong, weak, and unrelated job descriptions
 
 **Outcome:** Each retained job has a useful score and understandable reason.
 
 ## Phase 5: CV Customization
 
-- [ ] Let the user choose a stack group and one of two templates
-- [ ] Load the user's group, confirmed profile and CV text. Count common requirements once per posting
-- [ ] Add `GET /resumes/templates`, `POST /resumes/customize`, and
+- [x] Review and remove extracted links in the draft
+- [x] Prioritize projects where recognizable headings and bullets establish boundaries
+- [x] Offer selectable-text sans-serif PDF and editable DOCX with clickable links
+- [ ] Add a rendered PDF preview, page count and overflow feedback
+- [ ] Evaluate LaTeX templates against the in-process PDF renderer for layout fidelity
+- [ ] Tailor summary and experience bullets using traceable CV evidence
+
+- [x] Let the user choose a stack group and one of two templates
+- [x] Load the user's group, confirmed profile and CV text. Count common requirements once per posting
+- [x] Add `GET /resumes/templates`, `POST /resumes/customize`, and
   `POST /resumes/export` routes
-- [ ] Reorder existing CV content with deterministic rules without inventing facts
+- [x] Highlight confirmed skills by frequency across group postings and retain the source CV text
 - [ ] Allow optional LLM rewriting when a server-side API key is configured
 - [ ] Validate LLM output against the source CV and reject unsupported claims
-- [ ] Clearly flag requested skills that are absent from the CV
-- [ ] Add an editable Next.js preview before export
-- [ ] Create a simple DOCX template with docxtpl
-- [ ] Create a second professional DOCX template
-- [ ] Download one DOCX per group and keep Apply links on individual postings
-- [ ] Add tests that prevent unsupported skills or experience from being added
+- [x] Flag known skills mentioned by a majority of postings and missing from the confirmed profile
+- [x] Add an editable Next.js preview before export
+- [x] Render a Classic DOCX template with python-docx
+- [x] Render a Modern DOCX template
+- [x] Download one DOCX per group and keep Apply links on individual postings
+- [x] Test group ownership, skill selection and both templates with edited content
 
 **Outcome:** The user can review and export one reusable CV for each selected stack.
 

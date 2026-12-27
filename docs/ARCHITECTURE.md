@@ -41,7 +41,7 @@ frontend/
         auth/                      Sign-in and session handling
         profile/                   Saved profile settings
         results/                   Current job list and browser CSV export
-        cv-customizer/             CV preview and export UI (planned Phase 5)
+        cv-customizer/             CV editing, comparison and export
     src/lib/                       FastAPI client and frontend helpers
 
 backend/
@@ -56,7 +56,7 @@ backend/
         db/                        SQLAlchemy records and row-level security context
         persistence/               Profile and search services
         storage/                   Legacy SQLite compatibility
-        customizer/                CV tailoring (planned Phase 5)
+        customizer/                CV tailoring and rendering
     tests/                         Unit and integration tests
     UI.py                          Temporary Tkinter compatibility app
     requirements.txt              Core Python dependencies
@@ -78,7 +78,7 @@ outputs/                           Generated local files, not committed
   `MatchResult`.
 - Planned customization consumes confirmed CV facts, stored source text, and the jobs
   in one saved stack group.
-- The pair `(search_id, stack)` is the planned Phase 4 to Phase 5 handoff.
+- The pair `(search_id, stack)` is the Phase 4 to Phase 5 handoff.
 - Persistence services handle database operations. The current CSV export runs in Next.js.
 - API routes call services; they do not contain extraction, scraping, ranking, or
   customization algorithms.
@@ -103,7 +103,7 @@ profile removes the text and associated matches. Search runs and jobs remain
 separate. The retention target is 90 days. Automatic expiry still needs
 verification. The matches table exists and Phase 4 will populate it.
 
-Phase 5 will keep drafts in browser state and return DOCX downloads without
+The editor keeps drafts in browser state and returns PDF or DOCX downloads without
 retaining generated files.
 
 ## Backend API Boundaries
@@ -128,14 +128,15 @@ POST   /jobs/search                      return search_id and persist jobs
 The authenticated `GET /jobs/results` lists recent searches and
 `GET /jobs/results/{search_id}` restores one owned run.
 
-Planned Phase 4 and 5 endpoints:
+The group CV editor uses four authenticated routes. The rank and CSV routes below remain planned.
 
 ```text
 POST   /jobs/rank                        rank jobs from a user-owned search_id
 GET    /jobs/results/{search_id}/csv     export displayed ranked results
-GET    /resumes/templates                list templates and LLM availability
+GET    /resumes/templates                list Classic and Modern templates
 POST   /resumes/customize                create an editable structured draft
-POST   /resumes/export                   validate and return a DOCX
+POST   /resumes/compare                  compare skill coverage per posting
+POST   /resumes/export                   return PDF or DOCX
 ```
 
 Long scraping and customization operations can remain synchronous for the MVP.
@@ -152,10 +153,22 @@ skills, component scores, and a short explanation.
 Ranking must work without an AI service. Stored results and CSV exports remain
 scoped to the authenticated user and preserve the ordering displayed in the UI.
 
-## Planned Customization
+## Group CV Customization
 
-Rules mode is the default and must work without an AI service. It selects and
-reorders existing CV content based on common requirements in the selected group.
+Migration `20261228_0003` adds optional `resume_texts.structured_content`.
+It holds ordered sections and link labels, occurrences and destinations. Legacy
+uploads use their saved text until the owner uploads the source again. Hidden
+destinations require that original file. Stored ranking snapshots retain their
+group names. New runs use version 3 and combine up to two disciplines.
+
+The comparison route reports the percentage of distinct recognized skills in
+a posting that appear in the original CV and the edited draft. It returns null
+when no terms are recognized. Search ranking uses a separate calculation.
+ReportLab writes text PDFs and python-docx writes Word documents. Both render
+the edited draft and its remaining external links.
+
+Rules mode works without an AI service. It keeps the extracted CV text and
+highlights confirmed skills based on their frequency in the selected group.
 Count each skill once per posting. Flag missing skills and use only verified CV
 facts. Each group gets one editable draft and download. Each job keeps its link.
 
@@ -164,7 +177,7 @@ configured. LLM output is untrusted and must be checked against source facts,
 must not introduce unsupported skills or numerical claims, and must be shown in
 an editable preview before export. API keys never enter browser state or logs.
 
-Two version-controlled DOCX templates are planned. Template rendering is
+Classic and Modern DOCX layouts are defined in code. Template rendering is
 separate from content selection so templates can be added without modifying the
 customization rules.
 

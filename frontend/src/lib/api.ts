@@ -199,3 +199,61 @@ export async function loadSavedSearch(searchId: string, accessToken: string): Pr
     headers: bearerHeaders(accessToken),
   }));
 }
+
+export type CvTemplate = { id: string; name: string };
+export type CvDraft = {
+  name: string;
+  skills: string;
+  body: string;
+  links?: { label: string; url: string; occurrence: number }[];
+};
+
+export type Coverage = {
+  title: string;
+  company: string;
+  apply_url: string;
+  original: number | null;
+  edited: number | null;
+  matched: string[];
+  missing: string[];
+};
+
+export async function compareGroupCv(group: CvGroup, draft: CvDraft, token: string): Promise<Coverage[]> {
+  return readResponse(await fetch(`${API_URL}/resumes/compare`, {
+    method: "POST",
+    headers: bearerHeaders(token, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ ...group, draft }),
+  }));
+}
+type CvGroup = { search_id: string; stack: string };
+export type GroupCv = {
+  draft: CvDraft;
+  missing_skills: string[];
+  source_truncated: boolean;
+};
+
+export async function loadCvTemplates(token: string): Promise<CvTemplate[]> {
+  return readResponse(await fetch(`${API_URL}/resumes/templates`, {
+    headers: bearerHeaders(token),
+  }));
+}
+
+export async function generateGroupCv(group: CvGroup, token: string): Promise<GroupCv> {
+  return readResponse(await fetch(`${API_URL}/resumes/customize`, {
+    method: "POST",
+    headers: bearerHeaders(token, { "Content-Type": "application/json" }),
+    body: JSON.stringify(group),
+  }));
+}
+
+export async function exportGroupCv(
+  group: CvGroup, templateId: string, draft: CvDraft, token: string, outputFormat = "docx",
+): Promise<Blob> {
+  const response = await fetch(`${API_URL}/resumes/export`, {
+    method: "POST",
+    headers: bearerHeaders(token, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ ...group, template_id: templateId, draft, output_format: outputFormat }),
+  });
+  if (!response.ok) await readResponse<never>(response);
+  return response.blob();
+}

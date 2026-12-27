@@ -10,13 +10,30 @@ without silently changing shared contracts or repeatedly editing the same files.
 [PLAN.md](PLAN.md) remains the checklist for implementation status, while this
 document controls work order, ownership, and integration.
 
+## CV and matching work order
+
+1. Store ordered sections and links with the owner’s extracted CV. Recognize
+   contact details, summary, skills, experience, projects, education and
+   certifications. Preserve unfamiliar text. Let users review links.
+2. Build stable groups from job evidence and reviewed skills. Support mixed
+   stacks beyond AI + Cloud. Keep historical group identifiers for saved runs.
+3. Compare each posting with the original and edited CV. Explain recognized
+   skills, missing terms and coverage. Report unavailable evidence explicitly.
+   These estimates describe keyword coverage, not employer screening outcomes.
+4. Create one reusable draft per group. Prioritize supported skills and projects,
+   preserve dates, employers, metrics and link targets. Keep downloadable Word
+   files and provide a selectable-text, sans-serif PDF. Compare text extraction
+   and link targets after export. Evaluate LaTeX against the supplied layout
+   before adopting a compiler dependency.
+
 ## Phase 4 work plan
 
 The shared foundation was merged into `dev` in PR #20. Use `dev` for integration.
 
 **Implemented in search.** Each posting appears once. Title, tags and description
-determine the stack. AI and Cloud together form AI + Cloud. Other postings use
-a recognized title stack, supporting terms or Other. Search skills account for
+determine the stack. Title evidence, distinct terms and matched skills select
+up to two disciplines in a stable order. Unrecognized disciplines fall back to
+matched skills, posting tags and finally Other. Search skills account for
 60 points and title word coverage for 40. With no skills the title gets all 100.
 Each skill counts once. Ties favor recent postings, then title and URL. Groups
 appear in order of their highest match. CSV follows the displayed order.
@@ -41,12 +58,12 @@ Older runs are scored with their original title and skills on read.
 ### Persistence boundaries
 
 - `profiles`: one current validated profile per user.
-- `resume_texts`: extracted CV text, source metadata, and content hash linked
+- `resume_texts`: extracted CV text, sections, links, source metadata, and content hash linked
   one-to-one with the current profile.
 - `search_runs`: user-owned search configuration and creation time.
 - `jobs`: normalized jobs belonging to a search run.
 - `matches`: score and explanation belonging to a stored job.
-- Generated DOCX files are returned to the user and are not retained for the MVP.
+- Generated PDF and DOCX files are returned to the user and are not retained for the MVP.
 
 The application uses one shared hosted Supabase project/database. The retention
 policy targets 90 days for searches, jobs and matches. Verify expiry before release. CI uses a disposable PostgreSQL
@@ -86,13 +103,11 @@ already require one.
 
 ### CV Customization
 
-- `GET /resumes/templates` (planned): lists available templates and whether the
-  optional LLM mode is available.
-- `POST /resumes/customize` (planned): accepts `search_id`, `stack`, `template_id`, and mode
-  `rules` or `llm`; it loads the authenticated user's profile, stored CV text,
+- `GET /resumes/templates` (current): lists Classic and Modern.
+- `POST /resumes/customize` (current): accepts `search_id` and `stack`; it loads the authenticated user's profile, stored CV text,
   and all jobs in the selected group and returns an editable structured draft plus warnings.
-- `POST /resumes/export` (planned): validates an edited draft and template choice
-  and returns a DOCX download.
+- `POST /resumes/export` (current): validates the group, edited draft and template choice
+  and returns PDF or DOCX.
 
 The Phase 4 to Phase 5 handoff is the pair `(search_id, stack)`. Phase 5 must not depend
 on Phase 4's internal scoring functions or frontend component state.

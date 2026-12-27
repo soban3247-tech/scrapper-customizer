@@ -21,7 +21,7 @@ playwright>=1.50
 
 # CV parsing and templates
 PyMuPDF>=1.25
-python-docx>=1.1
+python-docx>=1.2
 docxtpl>=0.19
 
 # Job matching and ranking
@@ -30,4 +30,4 @@ scikit-learn>=1.6
 # Testing
 pytest>=8.3
 httpx>=0.28
-reportlab>=4.2  # Generate synthetic PDF test fixtures
+reportlab>=4.2

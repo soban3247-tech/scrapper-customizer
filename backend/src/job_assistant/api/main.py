@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .routes.health import router as health_router
 from .routes.jobs import router as jobs_router
 from .routes.profiles import router as profiles_router
+from .routes.resumes import router as resumes_router
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 ROOT_ENV_FILE = PROJECT_ROOT / ".env"
@@ -48,3 +49,4 @@ app.add_middleware(
 app.include_router(health_router)
 app.include_router(profiles_router)
 app.include_router(jobs_router)
+app.include_router(resumes_router)

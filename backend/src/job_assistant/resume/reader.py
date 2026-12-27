@@ -12,6 +12,7 @@ import pymupdf as fitz
 from docx import Document
 from docx.opc.exceptions import PackageNotFoundError
 
+from .structure import ResumeContent, parse_content
 from .errors import (
     EmptyResumeTextError,
     EncryptedResumeError,
@@ -41,6 +42,7 @@ class ResumeDocument:
     format: ResumeFormat
     text: str
     page_count: int | None = None
+    content: ResumeContent | None = None
 
 
 def read_resume(
@@ -96,7 +98,18 @@ def _read_pdf(data: bytes, filename: str) -> ResumeDocument:
             raise EncryptedResumeError(
                 "Password-protected PDFs are not supported; upload an unlocked copy"
             )
-        page_text = [page.get_text("text") for page in document]
+        page_text = []
+        links = []
+        for page in document:
+            page_text.append(page.get_text("text"))
+            for link in sorted(page.get_links(), key=lambda item: (item["from"].y0, item["from"].x0)):
+                if link.get("uri"):
+                    rect = link["from"]
+                    label = _normalize_text(page.get_textbox(rect))
+                    before = page.get_text("text", clip=fitz.Rect(0, 0, page.rect.width, rect.y0))
+                    previous = _normalize_text("\n".join([*page_text[:-1], before]))
+                    occurrence = previous.count(label) if label else 0
+                    links.append((label, link["uri"], occurrence))
         text = _normalize_text("\n\n".join(page_text))
         page_count = document.page_count
     except EncryptedResumeError:
@@ -112,6 +125,7 @@ def _read_pdf(data: bytes, filename: str) -> ResumeDocument:
         format=ResumeFormat.PDF,
         text=text,
         page_count=page_count,
+        content=parse_content(text, links),
     )
 
 
@@ -123,20 +137,22 @@ def _read_docx(data: bytes, filename: str) -> ResumeDocument:
         raise InvalidResumeFileError("The DOCX is damaged or cannot be opened") from exc
 
     blocks: list[str] = []
+    links: list[tuple[str, str, int]] = []
     visited_parts: set[str] = set()
     for section in document.sections:
         for container in (section.header, section.footer):
             part_name = str(container.part.partname)
             if part_name not in visited_parts:
                 visited_parts.add(part_name)
-                _append_docx_container(container, blocks)
-    _append_docx_container(document, blocks)
+                _append_docx_container(container, blocks, links)
+    _append_docx_container(document, blocks, links)
 
     text = _normalize_text("\n".join(blocks))
     _require_text(text, ResumeFormat.DOCX)
     return ResumeDocument(
         filename=Path(filename).name,
         format=ResumeFormat.DOCX,
+        content=parse_content(text, links),
         text=text,
     )
 
@@ -158,15 +174,28 @@ def _validate_docx_archive(data: bytes) -> None:
         raise InvalidResumeFileError("The DOCX is damaged or cannot be opened") from exc
 
 
-def _append_docx_container(container: Any, blocks: list[str]) -> None:
-    for paragraph in container.paragraphs:
-        if paragraph.text.strip():
-            blocks.append(paragraph.text)
-    for table in container.tables:
-        for row in table.rows:
-            cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
-            if cells:
-                blocks.append(" | ".join(cells))
+def _append_docx_container(container: Any, blocks: list[str], links: list[tuple[str, str, int]]) -> None:
+    from docx.table import Table
+
+    for item in container.iter_inner_content():
+        if isinstance(item, Table):
+            for row in item.rows:
+                cells = []
+                for cell in row.cells:
+                    parts = []
+                    _append_docx_container(cell, parts, links)
+                    if parts:
+                        cells.append(" ".join(parts))
+                if cells:
+                    blocks.append(" | ".join(cells))
+        else:
+            if item.text.strip():
+                blocks.append(item.text)
+            for link in item.hyperlinks:
+                if link.address:
+                    label = _normalize_text(link.text)
+                    occurrence = sum(previous[0] == label for previous in links)
+                    links.append((label, link.url, occurrence))
 
 
 def _validate_size(size: int, max_file_size: int) -> None:

@@ -23,6 +23,7 @@ from job_assistant.db import (
 from job_assistant.matching.stacks import SearchMatch, SearchMatcher
 from job_assistant.models import Job, Profile, SearchConfig
 from job_assistant.scrapers import ScraperIssue
+from job_assistant.resume.structure import ResumeContent, parse_content
 
 
 class PersistenceError(RuntimeError):
@@ -40,7 +41,7 @@ class StoredProfile:
 
 
 class RankingSnapshot(BaseModel):
-    algorithm_version: str = "search-stack-v2"
+    algorithm_version: str = "search-stack-v3"
     queries: list[str] = Field(default_factory=list)
     missing_date_count: int = 0
     matches: dict[UUID, SearchMatch] = Field(default_factory=dict)
@@ -79,6 +80,7 @@ class ProfilePersistenceService:
         extracted_text: str,
         source_filename: str,
         source_format: str,
+        content: ResumeContent | None = None,
     ) -> StoredProfile:
         try:
             with self.session_factory() as session, session.begin():
@@ -113,6 +115,7 @@ class ProfilePersistenceService:
                     resume.source_filename = source_filename
                     resume.source_format = source_format
                     resume.content_hash = _content_hash(extracted_text)
+                resume.structured_content = (content or parse_content(extracted_text)).model_dump(mode="json")
                 session.flush()
                 stored = _stored_profile(record, resume)
             return stored
@@ -136,6 +139,26 @@ class ProfilePersistenceService:
                 return _stored_profile(row[0], row[1])
         except SQLAlchemyError as exc:
             raise PersistenceError("The current profile could not be loaded") from exc
+
+    def load_resume_for_customization(self, *, user_id: UUID) -> tuple[Profile, str, ResumeContent] | None:
+        try:
+            with self.session_factory() as session, session.begin():
+                apply_authenticated_context(session, user_id)
+                row = session.execute(
+                    select(ProfileRecord, ResumeTextRecord)
+                    .join(ResumeTextRecord, ResumeTextRecord.profile_id == ProfileRecord.id)
+                    .where(ProfileRecord.user_id == user_id, ResumeTextRecord.user_id == user_id)
+                ).one_or_none()
+                if row is None:
+                    return None
+                record, resume = row
+                content = (
+                    ResumeContent.model_validate(resume.structured_content)
+                    if resume.structured_content else parse_content(resume.extracted_text)
+                )
+                return _stored_profile(record, resume).profile, resume.extracted_text, content
+        except SQLAlchemyError as exc:
+            raise PersistenceError("The CV could not be loaded") from exc
 
     def update_current(self, *, user_id: UUID, profile: Profile) -> StoredProfile | None:
         try:

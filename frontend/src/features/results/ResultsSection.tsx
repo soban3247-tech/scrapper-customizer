@@ -2,10 +2,11 @@
 
 import { AlertCircle, ArrowUpRight, Download } from "lucide-react";
 
+import { GroupCvEditor } from "@/features/cv-customizer/GroupCvEditor";
 import type { JobSearchResponse } from "@/lib/api";
 import { downloadJobsCsv } from "./csv-export";
 
-export function ResultsSection({ results }: { results: JobSearchResponse }) {
+export function ResultsSection({ results, accessToken }: { results: JobSearchResponse; accessToken?: string }) {
   const groups = new Map<string, JobSearchResponse["jobs"]>();
   for (const job of results.jobs) {
     const stack = job.match?.stack ?? "Other";
@@ -49,6 +50,10 @@ export function ResultsSection({ results }: { results: JobSearchResponse }) {
         Array.from(groups, ([stack, jobs]) => (
           <section className="stack-group" key={stack}>
             <h3>{stack} <span>({jobs.length})</span></h3>
+            {accessToken && (
+              <GroupCvEditor key={results.search_id} searchId={results.search_id}
+                stack={stack} accessToken={accessToken} />
+            )}
             <div className="job-list">
               {jobs.map((job) => (
                 <article className="job-row" key={job.job_id}>

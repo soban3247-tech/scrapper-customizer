@@ -48,6 +48,7 @@ class ResumeTextRecord(TimestampMixin, Base):
         nullable=False,
     )
     user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), unique=True, nullable=False, index=True)
+    structured_content: Mapped[dict[str, object] | None] = mapped_column(JSON)
     extracted_text: Mapped[str] = mapped_column(Text, nullable=False)
     source_filename: Mapped[str] = mapped_column(String(500), nullable=False)
     source_format: Mapped[str] = mapped_column(String(20), nullable=False)

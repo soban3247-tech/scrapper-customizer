@@ -371,7 +371,7 @@ export function CvWorkflow({
             </ul>
           )}
         </section>
-        {results && <ResultsSection results={results} />}
+        {results && <ResultsSection results={results} accessToken={accessToken} />}
       </div>
     </main>
   );

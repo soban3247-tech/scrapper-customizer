@@ -24,28 +24,41 @@ FULL_STACK = _terms("full stack", "full-stack", "fullstack")
 STACKS = {
     "AI": _terms("AI", "ML", "machine learning", "machine-learning", "artificial intelligence",
                  "deep learning", "NLP", "LLM", "LLMs", "GenAI", "PyTorch", "TensorFlow",
-                 "MLOps", "computer vision", "scikit-learn"),
+                 "LangGraph", "LangChain", "MLOps", "computer vision", "scikit-learn"),
     "Cloud": _terms("cloud", "AWS", "Amazon Web Services", "Azure", "GCP", "DevOps",
                     "Kubernetes", "K8s", "Terraform", "site reliability", "SRE"),
     "Data": _terms("data engineer", "data engineering", "data scientist", "data science",
                    "data analyst", "analytics", "ETL", "Spark", "Power BI"),
     "Backend": _terms("backend", "back-end", "back end", "FastAPI", "Django", "Spring Boot"),
-    "Frontend": _terms("frontend", "front-end", "front end", "React", "React.js", "Angular", "Vue.js"),
+    "Frontend": _terms("frontend", "front-end", "front end", "React", "React.js", "Angular", "Vue.js", "Next.js"),
+    "Mobile": _terms("mobile developer", "mobile engineer", "iOS", "Android", "Flutter", "React Native"),
+    "Automation": _terms("n8n", "workflow automation", "AI automation", "Zapier"),
+    "Design": _terms("UX", "UI designer", "product designer", "Figma"),
     "Security": _terms("cybersecurity", "cyber security", "security engineer", "AppSec"),
     "QA": _terms("QA", "quality assurance", "test automation", "SDET"),
 }
 
 
-def _stack(title: str, text: str) -> str:
-    hits = [name for name, pattern in STACKS.items() if pattern.search(text)]
-    if "AI" in hits and "Cloud" in hits:
-        return "AI + Cloud"
+def _stack(title: str, text: str, matched: list[str] | None = None) -> str:
+    """Choose up to two disciplines, ordered consistently across similar jobs."""
+    scores = {}
+    for name, pattern in STACKS.items():
+        evidence = {term.casefold() for term in pattern.findall(text)}
+        if evidence:
+            in_profile = any(pattern.search(skill) for skill in matched or [])
+            scores[name] = 5 * bool(pattern.search(title)) + 2 * in_profile + min(3, len(evidence))
     if FULL_STACK.search(title):
-        return "Full Stack"
-    for name in hits:
-        if STACKS[name].search(title):
-            return name
-    return hits[0] if hits else "Other"
+        scores.pop("Backend", None)
+        scores.pop("Frontend", None)
+        scores["Full Stack"] = 6
+    if "Mobile" in scores and "react native" in text.casefold() and "frontend" not in title.casefold():
+        scores.pop("Frontend", None)
+    if scores:
+        strongest = sorted(scores, key=scores.get, reverse=True)[:2]
+        return " + ".join(name for name in scores if name in strongest)
+    if matched:
+        return " + ".join(sorted(set(matched), key=str.casefold)[:2])[:100]
+    return "Other"
 
 
 def _words(text: str) -> set[str]:
@@ -69,15 +82,16 @@ STACK_QUERIES = {
     "Full Stack": "Full Stack Engineer",
     "Security": "Security Engineer",
     "QA": "QA Engineer",
+    "Mobile": "Mobile Developer",
+    "Automation": "Automation Engineer",
+    "Design": "Product Designer",
 }
 
 
 def stack_queries(query: str, profile: Profile) -> list[str]:
     """Keep the reviewed title and add up to four CV-based queries."""
     evidence = [*profile.job_titles, *profile.skills]
-    categories = {_stack(item, item) for item in evidence}
-    if "AI + Cloud" in categories:
-        categories.update(("AI", "Cloud"))
+    categories = {part for item in evidence for part in _stack(item, item).split(" + ")}
     if {"AI", "Cloud"} <= categories:
         categories.add("AI + Cloud")
     specific = [
@@ -110,8 +124,12 @@ class SearchMatcher:
         score = title_match
         if self.skills:
             score = round(0.4 * title_match + 60 * len(matched) / len(self.skills))
+        stack = _stack(job.title, text, matched)
+        if stack == "Other":
+            tags = sorted({tag.strip().casefold() for tag in job.tags if tag.strip()})
+            stack = " + ".join(tag.title() for tag in tags[:2])[:100] or "Other"
         return SearchMatch(
-            stack=_stack(job.title, text),
+            stack=stack,
             score=score,
             matched_skills=matched,
             title_match=title_match,

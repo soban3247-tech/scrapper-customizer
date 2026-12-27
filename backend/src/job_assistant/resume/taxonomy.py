@@ -7,6 +7,13 @@ from dataclasses import dataclass
 # regard to case, but only as complete terms so short skills do not match inside
 # unrelated words.
 SKILL_ALIASES: dict[str, tuple[str, ...]] = {
+    "LangGraph": ("langgraph",),
+    "LangChain": ("langchain",),
+    "LLM": ("llm", "llms", "large language models"),
+    "Next.js": ("next.js", "nextjs"),
+    "React Native": ("react native",),
+    "n8n": ("n8n",),
+    "MCP": ("model context protocol", "mcp"),
     "Python": ("python",),
     "JavaScript": ("javascript", "js"),
     "TypeScript": ("typescript",),
