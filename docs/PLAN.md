@@ -96,32 +96,35 @@ never connect to the shared Supabase project.
 After this phase is merged, Phase 4 and Phase 5 may be developed in parallel as
 described in [IMPLEMENTATION_ORDER.md](IMPLEMENTATION_ORDER.md).
 
-## Phase 4: Filtering, Ranking, and Results
+## Phase 4: Stack Groups and Ranked Results
 
 Follow the [Phase 4 work plan](IMPLEMENTATION_ORDER.md#phase-4-work-plan).
 
 - [x] Persist each search and return a stable `search_id`
 - [ ] Remove jobs with no meaningful title, domain, or skill relationship
 - [ ] Calculate a 0-100 score using title, skills, domain, preferences, and recency
-- [ ] Limit the effect of repeated keywords
+- [x] Assign each posting to one stack, including AI + Cloud for mixed roles
+- [x] Score the reviewed search title and skills and show evidence and group counts
+- [ ] Suggest searches for multiple stacks from the saved CV
+- [x] Limit the effect of repeated keywords
 - [ ] Record matched skills, missing skills, and a short ranking explanation
-- [ ] Sort results from highest to lowest score
+- [x] Rank jobs within each stack and show the strongest groups first
 - [ ] Add `POST /jobs/rank` and `GET /jobs/results/{search_id}` routes
 - [ ] Display results in a Next.js searchable table with application links
 - [x] Save normalized jobs to Supabase Postgres with stable job IDs
 - [x] Filter by date, location and remote preference
-- [x] Export the current unranked list to CSV in the browser
+- [x] Export the grouped list in display order to CSV in the browser
 - [ ] Save scores and explanations for each retained job
 - [ ] Export ranked results with the same filters and order as the table
-- [ ] Expose the selected persisted `job_id` to the customization feature
-- [ ] Add ranking tests for strong, weak, and unrelated job descriptions
+- [ ] Expose the saved group identified by `search_id` and `stack` to the customization feature
+- [x] Add ranking tests for strong, weak, and unrelated job descriptions
 
 **Outcome:** Each retained job has a useful score and understandable reason.
 
 ## Phase 5: CV Customization
 
-- [ ] Let the user select a job from the results table
-- [ ] Load the selected job, confirmed profile, and stored CV text by user ownership
+- [ ] Let the user choose a stack group and one of two templates
+- [ ] Load the user's group, confirmed profile and CV text. Count common requirements once per posting
 - [ ] Add `GET /resumes/templates`, `POST /resumes/customize`, and
   `POST /resumes/export` routes
 - [ ] Reorder existing CV content with deterministic rules without inventing facts
@@ -131,10 +134,10 @@ Follow the [Phase 4 work plan](IMPLEMENTATION_ORDER.md#phase-4-work-plan).
 - [ ] Add an editable Next.js preview before export
 - [ ] Create a simple DOCX template with docxtpl
 - [ ] Create a second professional DOCX template
-- [ ] Export the selected version as DOCX
+- [ ] Download one DOCX per group and keep Apply links on individual postings
 - [ ] Add tests that prevent unsupported skills or experience from being added
 
-**Outcome:** The user can review and export an honest, job-focused CV.
+**Outcome:** The user can review and export one reusable CV for each selected stack.
 
 ## Phase 6: Integration and MVP Release
 

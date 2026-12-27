@@ -58,6 +58,12 @@ export type SourceDescriptor = {
 
 export type Job = {
   job_id: string;
+  match?: {
+    stack: string;
+    score: number;
+    title_match: number;
+    matched_skills: string[];
+  };
   source: string;
   source_job_id: string | null;
   title: string;

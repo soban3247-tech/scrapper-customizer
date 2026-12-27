@@ -4,7 +4,7 @@
 
 The application helps a job seeker upload a CV, confirm the extracted profile,
 search selected job sources, understand ranked matches, and generate an honest
-job-focused CV. It must never invent skills, education, or experience.
+CV for each selected stack. It must never invent skills, education, or experience.
 
 This document separates the **current implementation** from the **planned
 architecture**. Planned decisions may change during the required phase review in
@@ -20,8 +20,9 @@ Postgres. Alembic manages the schema.
 - Profile settings load, update and delete the current profile.
 - Search collects jobs from selected sources, removes duplicate links, applies
   date, location and remote filters, and saves the run and jobs with stable IDs.
-- The browser exports the displayed jobs as CSV. Restoring a saved run and
-  ranking its jobs are planned for Phase 4.
+- Search returns each job with a match containing its stack, score, title overlap
+  and matched skills. The browser exports links in grouped display order.
+  Saving rankings and reopening grouped results are planned.
 
 Business modules must not depend on Next.js, FastAPI, or Supabase-specific HTTP
 APIs. They consume shared models and repository interfaces so they remain
@@ -50,7 +51,7 @@ backend/
         models/                    Profile, Job, SearchConfig, MatchResult
         resume/                    PDF/DOCX reading and profile extraction
         scrapers/                  One adapter per job source
-        matching/                  Filtering and scoring (planned Phase 4)
+        matching/                  Stack grouping and search scoring
         db/                        SQLAlchemy records and row-level security context
         persistence/               Profile and search services
         storage/                   Legacy SQLite compatibility
@@ -74,9 +75,9 @@ outputs/                           Generated local files, not committed
 - CV parsing produces a validated `Profile` that the user can correct.
 - Planned matching consumes a confirmed `Profile` and normalized `Job` and produces a
   `MatchResult`.
-- Planned customization consumes confirmed CV facts, stored source text, and one selected
-  job; it does not call the ranking algorithm.
-- The persisted `job_id` is the planned Phase 4 to Phase 5 handoff.
+- Planned customization consumes confirmed CV facts, stored source text, and the jobs
+  in one saved stack group.
+- The pair `(search_id, stack)` is the planned Phase 4 to Phase 5 handoff.
 - Persistence services handle database operations. The current CSV export runs in Next.js.
 - API routes call services; they do not contain extraction, scraping, ranking, or
   customization algorithms.
@@ -140,7 +141,7 @@ them necessary.
 
 ## Planned Ranking
 
-Initial ranking is local and explainable. It considers title, domain, skills,
+Future profile ranking will consider title, domain, skills,
 location, remote preference, and posting date. Repeated keywords have limited
 influence. Each retained job includes a 0-100 score, matched skills, missing
 skills, component scores, and a short explanation.
@@ -151,8 +152,9 @@ scoped to the authenticated user and preserve the ordering displayed in the UI.
 ## Planned Customization
 
 Rules mode is the default and must work without an AI service. It selects and
-reorders existing CV content based on the selected job and clearly flags skills
-that the job requests but the CV does not support.
+reorders existing CV content based on common requirements in the selected group.
+Count each skill once per posting. Flag missing skills and use only verified CV
+facts. Each group gets one editable draft and download. Each job keeps its link.
 
 An optional LLM mode may reword existing content when a server-side API key is
 configured. LLM output is untrusted and must be checked against source facts,
@@ -190,7 +192,7 @@ belong in the API and Next.js feature directories.
 The Phase 3.5 foundation must be reviewed and merged before either parallel
 phase begins. Any change
 to authentication, persistence, shared models, database schema, public API, or
-the `job_id` handoff must be documented and agreed before implementation.
+the group handoff must be documented and agreed before implementation.
 
 The shared contracts are now frozen for Phase 3.5: one current `Profile` per
 user, normalized `Job` records with stable persisted IDs, validated

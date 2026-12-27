@@ -129,7 +129,11 @@ input[readonly] { background: #f7f9f8; color: var(--muted); }
 .job-row { min-height: 92px; display: grid; grid-template-columns: 42px 1fr 36px; gap: 13px; align-items: center; padding: 15px 17px; border-bottom: 1px solid var(--line); }
 .job-row:last-child { border-bottom: 0; }
 .company-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 5px; background: #edf1ef; color: #4c5b55; font-size: 11px; font-weight: 800; }
-.job-main h3 { margin: 0; font-size: 14px; }
+.stack-group > h3 { margin: 22px 0 10px; font-size: 16px; }
+.stack-group > h3 span { color: var(--muted); font-weight: 400; }
+.job-main { min-width: 0; overflow-wrap: anywhere; }
+.match-detail strong { color: #17634e; }
+.job-main h4 { margin: 0; font-size: 14px; }
 .job-main > p { margin: 4px 0 8px; color: var(--muted); font-size: 12px; }
 .job-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .job-meta span { padding: 3px 6px; border-radius: 3px; background: #f1f4f2; color: #5f6c67; font-size: 10px; }

@@ -10,51 +10,31 @@ without silently changing shared contracts or repeatedly editing the same files.
 [PLAN.md](PLAN.md) remains the checklist for implementation status, while this
 document controls work order, ownership, and integration.
 
-## Start with the shared foundation
-
-Phase 3.5 was developed on `arthitecture/architecture_migration_branch` and
-reconciled with `main` on `codex/reconcile-main`.
-See [the checklist](PLAN.md) for feature status and [the architecture](ARCHITECTURE.md)
-for current routes. Keep legacy desktop cleanup separate.
-
-1. Review the integration branch against `main`. The merge joined the two
-   histories after verifying that upstream commit `4c3de5c` and migration
-   baseline `7db3e79` had identical file trees. The seven later migration
-   commits remain in the integration branch history.
-2. Run the [project checks](../README.md#test-the-project), including database
-   ownership tests against disposable Postgres. Verify sign-in, upload, profile
-   edits, search and CSV with synthetic data. Review and merge the foundation.
-3. Both developers should confirm scope, ownership, fixtures and acceptance
-   tests before starting each phase. Record contract changes in the decision
-   log and update the plan and architecture before implementation.
-
 ## Phase 4 work plan
 
-Use one small, independently testable change per step. Start with ranking.
-Phase 5 can proceed in parallel from the same reviewed base using sample jobs.
+The shared foundation was merged into `dev` in PR #20. Use `dev` for integration.
 
-1. **Agree on examples.** Use one synthetic profile and strong, weak and
-   unrelated jobs. Decide how to handle missing dates, sparse descriptions,
-   ties and differences between search edits and saved profile facts.
-   Review the earlier ranking tests in commit `078ab40` for reusable cases.
-2. **Build the local scorer.** In `matching/`, check title, domain or skill
-   relevance first. Score retained jobs from 0 to 100 using distinct skills,
-   title, domain, preferences and recency. Return component scores, matched
-   and missing skills and a plain-language explanation. Test ordering,
-   repeated keywords and missing data without network or AI calls.
-3. **Save and reopen rankings.** Implement the two ranking routes below.
-   Load the signed-in user's profile and stored jobs. Save scores and evidence
-   with the algorithm version. Repeat ranking without duplicate rows. Agree
-   how to handle changed profiles and distinguish an empty ranking from a
-   search that has never been ranked. Test access with a second user.
-4. **Connect the results page.** Extend `frontend/src/features/results/`.
-   Show ranked rows, explanations, skill gaps and application links. Support
-   text filtering and a way to reopen a run by search ID after refresh.
-   Keep the original jobs accessible if ranking fails.
-5. **Finish export and selection.** Extend the current CSV behavior to match
-   the ranked table and planned export contract. Test filtered order, quotes,
-   line breaks and formula-like cells. Pass the selected stored ID through
-   `onCustomize(jobId)`. Verify the ID resolves to the same user's job.
+**Implemented in search.** Each posting appears once. Title, tags and description
+determine the stack. AI and Cloud together form AI + Cloud. Other postings use
+a recognized title stack, supporting terms or Other. Search skills account for
+60 points and title word coverage for 40. With no skills the title gets all 100.
+Each skill counts once. Ties favor recent postings, then title and URL. Groups
+appear in order of their highest match. CSV follows the displayed order.
+
+**Remaining work**
+
+1. Suggest stack searches from the CV, merge duplicate postings and let users
+   review the queries. Keep search edits separate from verified CV facts.
+2. Add saved-profile ranking, skill gaps, relevance filtering and explanations.
+   Test sparse descriptions, ties, missing dates and repeated terms.
+3. Save stack membership, scores and algorithm version per search. Restore results
+   by owner and search ID. Repeated ranking must avoid duplicates.
+4. Add text filtering and ranked CSV columns. Pass `onCustomize(searchId, stack)`
+   from the group heading. Keep each application link on its own posting.
+5. In Phase 5, load the owned group and count shared requirements once per
+   posting. Highlight verified experience relevant to common requirements.
+   Choose one of two templates, edit one draft and download a reusable DOCX.
+   Test that ten postings in one group need only one draft and ten Apply links.
 
 ### Persistence boundaries
 
@@ -93,7 +73,8 @@ already require one.
 ### Search and Ranking
 
 - `POST /jobs/search` (current): runs selected scrapers, returns `search_id` and
-  stable `job_id` values, and persists the normalized jobs.
+  stable `job_id` values, and persists the normalized jobs. Each response row
+  includes `match` with `stack`, `score`, `title_match` and `matched_skills`.
 - `POST /jobs/rank` (planned): accepts `search_id`, loads the user's confirmed
   profile and stored jobs, and returns ordered `MatchResult` objects.
 - `GET /jobs/results/{search_id}` (planned): restores one user-owned ranked run.
@@ -104,13 +85,13 @@ already require one.
 
 - `GET /resumes/templates` (planned): lists available templates and whether the
   optional LLM mode is available.
-- `POST /resumes/customize` (planned): accepts `job_id`, `template_id`, and mode
+- `POST /resumes/customize` (planned): accepts `search_id`, `stack`, `template_id`, and mode
   `rules` or `llm`; it loads the authenticated user's profile, stored CV text,
-  and selected job and returns an editable structured draft plus warnings.
+  and all jobs in the selected group and returns an editable structured draft plus warnings.
 - `POST /resumes/export` (planned): validates an edited draft and template choice
   and returns a DOCX download.
 
-The Phase 4 to Phase 5 handoff is the persisted `job_id`. Phase 5 must not depend
+The Phase 4 to Phase 5 handoff is the pair `(search_id, stack)`. Phase 5 must not depend
 on Phase 4's internal scoring functions or frontend component state.
 
 ## Stage 2A: Developer A - Phase 4
@@ -124,7 +105,7 @@ Developer A owns the feature end to end:
 - Search-run, job, and match repositories plus CSV export.
 - Ranking and result endpoints under `/jobs`.
 - The `frontend/src/features/results/` feature.
-- A stable `onCustomize(jobId)` handoff for Phase 5.
+- A stable `onCustomize(searchId, stack)` handoff for Phase 5.
 
 Developer A must not implement CV rewriting, template rendering, or customizer
 UI. Any required change to a shared model or planned API contract follows the
@@ -162,7 +143,7 @@ must be preserved, newly claimed skills must be rejected, and the user must
 review an editable preview before export. The LLM key remains server-side.
 
 Developer B must not change ranking behavior, job-result persistence, or the
-results table beyond the agreed `onCustomize(jobId)` integration point.
+results table beyond the agreed `onCustomize(searchId, stack)` integration point.
 
 ### Phase 5 Merge Gate
 
@@ -171,7 +152,7 @@ results table beyond the agreed `onCustomize(jobId)` integration point.
 - Malformed, unavailable, or unsupported LLM output fails safely or falls back
   to rules mode without silently adding content.
 - Both templates generate DOCX files that can be opened and edited.
-- A user cannot customize another user's job or access another user's CV text.
+- A user cannot customize another user's group or access another user's CV text.
 - Backend tests, frontend lint, and frontend build pass.
 
 ## File Ownership and Conflict Prevention
@@ -192,17 +173,17 @@ large feature PR.
 
 ## Git and Merge Order
 
-1. Complete the foundation review and merge described above.
+1. Use the integrated foundation on `dev`.
 2. Keep unrelated local files out of feature commits.
-3. Confirm the shared base commit on `main`.
+3. Confirm the shared base commit on `dev`.
 4. Create both phase branches from that commit.
 5. Each developer opens a draft PR early and keeps its contract notes current.
-6. Merge current `main` into long-running shared branches; do not force-push a
+6. Merge current `dev` into long-running shared branches; do not force-push a
    rebased branch after review has begun.
-7. Merge Phase 4 first because it provides the selectable `job_id` in the real
+7. Merge Phase 4 first because it provides the selectable stack group in the real
    results UI.
-8. Merge current `main` into Phase 5 and connect the existing customization
-   feature through `onCustomize(jobId)`.
+8. Merge current `dev` into Phase 5 and connect the existing customization
+   feature through `onCustomize(searchId, stack)`.
 9. Merge Phase 5, then use a small integration PR for cross-feature fixes and
    documentation updates. Do not hide new feature work in that PR.
 
@@ -219,7 +200,7 @@ API requests or responses, or the Phase 4/5 handoff:
 3. Both developers review and approve the new contract.
 4. Update PLAN, ARCHITECTURE, and this document where applicable.
 5. Implement the contract in a small separate PR with tests.
-6. Merge it into `main`, then merge `main` into both phase branches.
+6. Merge it into `dev`, then merge `dev` into both phase branches.
 7. Resume dependent work only after both branches use the same contract.
 
 A change contained entirely inside one owned module needs normal review and a
@@ -230,7 +211,7 @@ decision-log entry only when it changes the promised behavior of that phase.
 Before Phase 4 and Phase 5 are considered integrated:
 
 - An authenticated user can upload a CV, correct and restore the profile, search
-  jobs, rank them, select a result, customize the CV, edit the preview, and
+  jobs, rank them, select a group, customize the CV, edit the preview, and
   download either template.
 - A second user cannot access the first user's profile, CV text, jobs, matches,
   CSV, draft, or export.
@@ -254,6 +235,7 @@ new decisions separately.
 | 2026-08-21 | Use one shared Supabase project/database for the current MVP stage | Separate persistent environments are unnecessary at the current scale | Project owner accepted |
 | 2026-08-21 | Use verified email/password and one current profile per user | Keeps the first authenticated workflow simple and ownership unambiguous | Working default accepted for implementation |
 | 2026-08-21 | Retain search history for 90 days and retain no raw/generated files | Supports later sessions while minimizing sensitive and generated data | Working default accepted for implementation |
+| 2026-12-28 | Generate one CV per selected stack group | Reuse a draft across similar jobs | Owner requested group workflow. Proposed key is search ID and stack label |
 
 Add future decisions using this format:
 

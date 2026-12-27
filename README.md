@@ -5,8 +5,9 @@ profile. Edit saved details on the profile page or adjust the current search in
 the workspace. Choose from seven job sources, open postings, or download the
 displayed jobs as CSV.
 
-Searches and jobs are saved to your account. Reopening past results, ranking
-jobs by fit, and generating a tailored CV are planned.
+Searches and jobs are saved to your account. Results are grouped by stack and
+ranked by the reviewed search title and skills. Reopening results and generating
+one reusable CV per selected group are planned.
 
 See [Architecture](docs/ARCHITECTURE.md), [Development Plan](docs/PLAN.md), and
 [Implementation Order](docs/IMPLEMENTATION_ORDER.md) for design decisions,
@@ -150,7 +151,7 @@ scrapper-customizer/
 |   |   |-- models/        Shared data models
 |   |   |-- resume/        CV reading and profile extraction
 |   |   |-- scrapers/      Separate adapters for each job source
-|   |   |-- matching/      Planned job ranking and explanations
+|   |   |-- matching/      Stack grouping and search scoring
 |   |   |-- customizer/    Planned tailored CV generation
 |   |   `-- storage/       Legacy local profile compatibility
 |   |-- tests/             Backend unit and integration tests

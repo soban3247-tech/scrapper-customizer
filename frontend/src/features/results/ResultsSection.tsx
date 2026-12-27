@@ -6,11 +6,19 @@ import type { JobSearchResponse } from "@/lib/api";
 import { downloadJobsCsv } from "./csv-export";
 
 export function ResultsSection({ results }: { results: JobSearchResponse }) {
+  const groups = new Map<string, JobSearchResponse["jobs"]>();
+  for (const job of results.jobs) {
+    const stack = job.match?.stack ?? "Other";
+    const jobs = groups.get(stack) ?? [];
+    jobs.push(job);
+    groups.set(stack, jobs);
+  }
+
   return (
     <section className="results-section">
       <div className="results-heading">
         <div>
-          <p className="eyebrow">Normalized results</p>
+          <p className="eyebrow">Jobs by stack</p>
           <h2>{results.jobs.length} jobs found</h2>
         </div>
         <div className="results-actions">
@@ -34,36 +42,50 @@ export function ResultsSection({ results }: { results: JobSearchResponse }) {
       ))}
       {results.jobs.length === 0 ? (
         <div className="panel empty-results">
-          No dated jobs matched this search. Adjust the date, title, or sources.
+          No jobs matched this search. Adjust the date, title, or sources.
         </div>
       ) : (
-        <div className="job-list">
-          {results.jobs.map((job) => (
-            <article className="job-row" key={job.job_id}>
-              <div className="company-mark">
-                {job.company.slice(0, 2).toUpperCase()}
-              </div>
-              <div className="job-main">
-                <h3>{job.title}</h3>
-                <p>{job.company} · {job.location || "Location not provided"}</p>
-                <div className="job-meta">
-                  <span>{job.source}</span>
-                  {job.posted_date && <span>{job.posted_date}</span>}
-                  {job.workplace_type && <span>{job.workplace_type}</span>}
-                </div>
-              </div>
-              <a
-                className="icon-link"
-                href={job.apply_url}
-                target="_blank"
-                rel="noreferrer"
-                title="Open job posting"
-              >
-                <ArrowUpRight size={19} />
-              </a>
-            </article>
-          ))}
-        </div>
+        Array.from(groups, ([stack, jobs]) => (
+          <section className="stack-group" key={stack}>
+            <h3>{stack} <span>({jobs.length})</span></h3>
+            <div className="job-list">
+              {jobs.map((job) => (
+                <article className="job-row" key={job.job_id}>
+                  <div className="company-mark">
+                    {job.company.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="job-main">
+                    <h4>{job.title}</h4>
+                    <p>{job.company} · {job.location || "Location not provided"}</p>
+                    {job.match && (
+                      <p className="match-detail">
+                        <strong>{job.match.score}/100 search match</strong>
+                        {" · "}Title overlap {job.match.title_match}%
+                        {job.match.matched_skills.length > 0 &&
+                          ` · Matched skills: ${job.match.matched_skills.join(", ")}`}
+                      </p>
+                    )}
+                    <div className="job-meta">
+                      <span>{job.source}</span>
+                      {job.posted_date && <span>{job.posted_date}</span>}
+                      {job.workplace_type && <span>{job.workplace_type}</span>}
+                    </div>
+                  </div>
+                  <a
+                    className="icon-link"
+                    href={job.apply_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Apply for ${job.title} at ${job.company}`}
+                    title="Open job posting"
+                  >
+                    <ArrowUpRight size={19} />
+                  </a>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))
       )}
     </section>
   );

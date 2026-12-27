@@ -7,6 +7,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from job_assistant.api.auth import AuthenticatedUserDependency
 from job_assistant.db import DatabaseNotConfigured, get_session_factory
+from job_assistant.matching.stacks import SearchMatcher
 from job_assistant.models import SearchConfig
 from job_assistant.persistence import PersistenceError, SearchPersistenceService
 from job_assistant.scrapers import (
@@ -80,12 +81,22 @@ async def search_jobs(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=str(exc),
         ) from exc
+    matcher = SearchMatcher(config)
+    ranked = [
+        StoredJobResponse(
+            job_id=item.job_id,
+            match=matcher.match(item.job),
+            **item.job.model_dump(),
+        )
+        for item in stored.jobs
+    ]
+    ranked.sort(key=StoredJobResponse.rank_key)
+    groups: dict[str, list[StoredJobResponse]] = {}
+    for job in ranked:
+        groups.setdefault(job.match.stack, []).append(job)
     return JobSearchResponse(
         search_id=stored.search_id,
-        jobs=[
-            StoredJobResponse(job_id=stored_job.job_id, **stored_job.job.model_dump())
-            for stored_job in stored.jobs
-        ],
+        jobs=[job for group in groups.values() for job in group],
         issues=issues,
         missing_date_count=missing_date_count,
     )

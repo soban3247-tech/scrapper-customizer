@@ -151,6 +151,10 @@ def test_searches_with_normalized_config() -> None:
     assert payload["search_id"] == "22222222-2222-4222-8222-222222222222"
     assert payload["jobs"][0]["job_id"] == "00000000-0000-0000-0000-000000000001"
     assert payload["jobs"][0]["title"] == "Backend Engineer"
+    assert payload["jobs"][0]["match"] == {
+        "stack": "Backend", "score": 100, "title_match": 100,
+        "matched_skills": ["Python", "FastAPI"],
+    }
     assert payload["jobs"][0]["tags"] == ["Python", "FastAPI"]
 
 
@@ -172,3 +176,40 @@ def test_search_applies_location_and_remote_only_filters_together() -> None:
     assert response.status_code == 200
     jobs = response.json()["jobs"]
     assert [job["source_job_id"] for job in jobs] == ["karachi-remote"]
+
+
+def test_grouped_search_ranks_once_per_job_and_keeps_sparse_results() -> None:
+    class StackScraper(FakeScraper):
+        def search(self, config):
+            examples = [
+                ("AI Engineer", "AWS AWS AWS"),
+                ("Cloud Engineer", "Azure"),
+                ("Mail Clerk", ""),
+                ("AI Engineer", "Python, Amazon Web Services"),
+                ("ML Engineer", "PyTorch"),
+            ]
+            return ScrapeResult(
+                source_id=self.source_id,
+                jobs=[
+                    Job(source=self.source_id, title=title, company="Test",
+                        description=description, apply_url=f"https://example.org/{index}")
+                    for index, (title, description) in enumerate(examples)
+                ],
+            )
+
+    _override_protected_search(lambda: ScraperRegistry([StackScraper()]))
+    try:
+        response = TestClient(app).post("/jobs/search", json={
+            "query": "AI Engineer", "skills": ["Python", "AWS", "Amazon Web Services"],
+            "sources": ["Fixture"],
+        })
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    jobs = response.json()["jobs"]
+    assert [job["match"]["stack"] for job in jobs] == [
+        "AI + Cloud", "AI + Cloud", "Cloud", "AI", "Other",
+    ]
+    assert [job["match"]["score"] for job in jobs] == [100, 70, 20, 20, 0]
+    assert len({job["job_id"] for job in jobs}) == 5
