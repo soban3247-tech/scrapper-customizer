@@ -206,3 +206,22 @@ def test_duplicate_jobs_roll_back_the_whole_search(session_factory) -> None:
     with session_factory() as session:
         assert session.scalar(select(func.count(SearchRunRecord.id))) == 0
         assert session.scalar(select(func.count(JobRecord.id))) == 0
+
+
+def test_saved_ranking_keeps_original_scores_and_is_owner_scoped(session_factory) -> None:
+    service = SearchPersistenceService(session_factory)
+    stored = service.save_search(
+        user_id=USER_A,
+        config=SearchConfig(query="Cloud Engineer", skills=["Python"], sources=["Fixture"]),
+        jobs=[_job()],
+        issues=[],
+        queries=["Cloud Engineer", "Backend Engineer"],
+        missing_date_count=2,
+    )
+    assert [run.search_id for run in service.list_searches(user_id=USER_A)] == [stored.search_id]
+    assert service.list_searches(user_id=USER_B) == []
+    assert service.load_search(user_id=USER_B, search_id=stored.search_id) is None
+    restored = service.load_search(user_id=USER_A, search_id=stored.search_id)
+    assert restored == stored
+    match = restored.ranking.matches[stored.jobs[0].job_id]
+    assert (match.score, match.stack, match.matched_skills) == (100, "Backend", ["Python"])

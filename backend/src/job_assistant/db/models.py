@@ -60,6 +60,7 @@ class SearchRunRecord(TimestampMixin, Base):
     id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), nullable=False, index=True)
     config: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
+    ranking: Mapped[dict[str, object] | None] = mapped_column(JSON)
     status: Mapped[str] = mapped_column(String(30), nullable=False)
     source_errors: Mapped[list[dict[str, object]]] = mapped_column(JSON, default=list, nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

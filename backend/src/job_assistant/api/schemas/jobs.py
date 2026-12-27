@@ -27,6 +27,7 @@ class JobSearchResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     search_id: UUID
+    queries: list[str] = Field(default_factory=list)
     jobs: list[StoredJobResponse] = Field(default_factory=list)
     issues: list[ScraperIssue] = Field(default_factory=list)
     missing_date_count: int = Field(default=0, ge=0)

@@ -4,7 +4,7 @@ import re
 
 from pydantic import BaseModel, Field
 
-from job_assistant.models import Job, SearchConfig
+from job_assistant.models import Job, Profile, SearchConfig
 from job_assistant.resume.taxonomy import SKILL_ALIASES
 
 
@@ -59,9 +59,40 @@ SKILL_NAMES = {
 }
 
 
+STACK_QUERIES = {
+    "AI": "Machine Learning Engineer",
+    "Cloud": "Cloud Engineer",
+    "AI + Cloud": "MLOps Engineer",
+    "Data": "Data Engineer",
+    "Backend": "Backend Engineer",
+    "Frontend": "Frontend Engineer",
+    "Full Stack": "Full Stack Engineer",
+    "Security": "Security Engineer",
+    "QA": "QA Engineer",
+}
+
+
+def stack_queries(query: str, profile: Profile) -> list[str]:
+    """Keep the reviewed title and add up to four CV-based queries."""
+    evidence = [*profile.job_titles, *profile.skills]
+    categories = {_stack(item, item) for item in evidence}
+    if "AI + Cloud" in categories:
+        categories.update(("AI", "Cloud"))
+    if {"AI", "Cloud"} <= categories:
+        categories.add("AI + Cloud")
+    specific = [
+        title for title in profile.job_titles if _stack(title, title) != "Other"
+    ]
+    suggested = [STACK_QUERIES[key] for key in STACK_QUERIES if key in categories]
+    queries = {query.casefold(): query}
+    for title in [*suggested, *specific]:
+        queries.setdefault(title.casefold(), title)
+    return list(queries.values())[:5]
+
+
 class SearchMatcher:
-    def __init__(self, config: SearchConfig):
-        self.query = _words(config.query)
+    def __init__(self, config: SearchConfig, queries: list[str] | None = None):
+        self.queries = [_words(query) for query in (queries or [config.query])]
         skills = [SKILL_NAMES.get(skill.casefold(), skill) for skill in config.skills]
         self.skills = {
             skill: _terms(skill, *SKILL_ALIASES.get(skill, ()))
@@ -70,8 +101,11 @@ class SearchMatcher:
 
     def match(self, job: Job) -> SearchMatch:
         text = "\n".join([job.title, *job.tags, job.description])
-        overlap = self.query & _words(job.title)
-        title_match = round(100 * len(overlap) / max(1, len(self.query)))
+        title_words = _words(job.title)
+        title_match = round(max(
+            100 * len(query & title_words) / max(1, len(query))
+            for query in self.queries
+        ))
         matched = [skill for skill, pattern in self.skills.items() if pattern.search(text)]
         score = title_match
         if self.skills:

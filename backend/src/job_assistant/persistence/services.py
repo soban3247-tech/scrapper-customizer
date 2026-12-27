@@ -4,6 +4,8 @@ import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Iterable
+
+from pydantic import BaseModel, Field
 from uuid import UUID
 
 from sqlalchemy import delete, select
@@ -18,6 +20,7 @@ from job_assistant.db import (
     SearchRunRecord,
     apply_authenticated_context,
 )
+from job_assistant.matching.stacks import SearchMatch, SearchMatcher
 from job_assistant.models import Job, Profile, SearchConfig
 from job_assistant.scrapers import ScraperIssue
 
@@ -36,6 +39,13 @@ class StoredProfile:
     updated_at: datetime
 
 
+class RankingSnapshot(BaseModel):
+    algorithm_version: str = "search-stack-v2"
+    queries: list[str] = Field(default_factory=list)
+    missing_date_count: int = 0
+    matches: dict[UUID, SearchMatch] = Field(default_factory=dict)
+
+
 @dataclass(frozen=True, slots=True)
 class StoredJob:
     job_id: UUID
@@ -46,6 +56,15 @@ class StoredJob:
 class StoredSearch:
     search_id: UUID
     jobs: list[StoredJob]
+    ranking: RankingSnapshot
+    issues: tuple[ScraperIssue, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class SavedSearch:
+    search_id: UUID
+    query: str
+    created_at: datetime
 
 
 class ProfilePersistenceService:
@@ -169,9 +188,14 @@ class SearchPersistenceService:
         config: SearchConfig,
         jobs: Iterable[Job],
         issues: Iterable[ScraperIssue],
+        queries: list[str] | None = None,
+        missing_date_count: int = 0,
     ) -> StoredSearch:
         jobs = list(jobs)
         issues = list(issues)
+        queries = queries or [config.query]
+        matcher = SearchMatcher(config, queries)
+        ranking = RankingSnapshot(queries=queries, missing_date_count=missing_date_count)
         try:
             with self.session_factory() as session, session.begin():
                 apply_authenticated_context(session, user_id)
@@ -217,10 +241,63 @@ class SearchPersistenceService:
                     session.add(record)
                     session.flush()
                     stored_jobs.append(StoredJob(job_id=record.id, job=job))
+                    ranking.matches[record.id] = matcher.match(job)
+                run.ranking = ranking.model_dump(mode="json")
                 search_id = run.id
-            return StoredSearch(search_id=search_id, jobs=stored_jobs)
+            return StoredSearch(search_id, stored_jobs, ranking, tuple(issues))
         except SQLAlchemyError as exc:
             raise PersistenceError("The job search could not be saved") from exc
+
+    def list_searches(self, *, user_id: UUID) -> list[SavedSearch]:
+        try:
+            with self.session_factory() as session, session.begin():
+                apply_authenticated_context(session, user_id)
+                runs = session.execute(
+                    select(SearchRunRecord.id, SearchRunRecord.config, SearchRunRecord.created_at)
+                    .where(SearchRunRecord.user_id == user_id)
+                    .order_by(SearchRunRecord.created_at.desc(), SearchRunRecord.id.desc())
+                    .limit(20)
+                )
+                return [
+                    SavedSearch(run.id, str(run.config["query"]), run.created_at)
+                    for run in runs
+                ]
+        except SQLAlchemyError as exc:
+            raise PersistenceError("Saved searches could not be listed") from exc
+
+    def load_search(self, *, user_id: UUID, search_id: UUID) -> StoredSearch | None:
+        try:
+            with self.session_factory() as session, session.begin():
+                apply_authenticated_context(session, user_id)
+                run = session.scalar(select(SearchRunRecord).where(
+                    SearchRunRecord.id == search_id, SearchRunRecord.user_id == user_id,
+                ))
+                if run is None:
+                    return None
+                records = session.scalars(select(JobRecord).where(
+                    JobRecord.search_run_id == search_id, JobRecord.user_id == user_id,
+                ))
+                jobs = [
+                    StoredJob(record.id, Job.model_validate(record, from_attributes=True))
+                    for record in records
+                ]
+                if run.ranking is not None:
+                    ranking = RankingSnapshot.model_validate(run.ranking)
+                else:
+                    # Older runs saved the reviewed title and skills but no scores.
+                    config = SearchConfig(query=run.config["query"], skills=run.config["skills"])
+                    matcher = SearchMatcher(config)
+                    ranking = RankingSnapshot(
+                        queries=[config.query],
+                        matches={item.job_id: matcher.match(item.job) for item in jobs},
+                    )
+                issues = tuple(
+                    ScraperIssue(message="Source reported an issue during this search.", **issue)
+                    for issue in run.source_errors
+                )
+                return StoredSearch(search_id, jobs, ranking, issues)
+        except SQLAlchemyError as exc:
+            raise PersistenceError("The saved search could not be loaded") from exc
 
 
 def _apply_profile(record: ProfileRecord, profile: Profile) -> None:

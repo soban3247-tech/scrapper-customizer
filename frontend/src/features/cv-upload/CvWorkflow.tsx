@@ -18,6 +18,9 @@ import {
   type JobSearchResponse,
   loadCurrentProfile,
   loadSources,
+  listSavedSearches,
+  loadSavedSearch,
+  type SavedSearch,
   ProfileExtraction,
   searchJobs,
   SourceDescriptor,
@@ -62,6 +65,8 @@ export function CvWorkflow({
   const [isExtracting, setIsExtracting] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState("");
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[] | null>(null);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [results, setResults] = useState<JobSearchResponse | null>(null);
 
   const selectedDescriptors = useMemo(
@@ -189,6 +194,22 @@ export function CvWorkflow({
     setSkillInput("");
   }
 
+  async function showSavedSearch(searchId?: string) {
+    setIsLoadingHistory(true);
+    setError("");
+    try {
+      if (searchId) {
+        setResults(await loadSavedSearch(searchId, accessToken));
+      } else {
+        setSavedSearches(await listSavedSearches(accessToken));
+      }
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Saved searches could not be loaded.");
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }
+
   async function handleSearch() {
     if (!draft || !draft.query.trim() || draft.sources.length === 0) return;
     setIsSearching(true);
@@ -199,6 +220,7 @@ export function CvWorkflow({
       setResults(
         await searchJobs({
           query: draft.query,
+          auto_stacks: draft.autoStacks,
           skills: draft.skills,
           location: draft.location || null,
           remote_only: draft.remoteOnly,
@@ -328,6 +350,27 @@ export function CvWorkflow({
           />
         )}
 
+        <section className="results-section" aria-label="Saved searches">
+          <button className="export-button" type="button"
+            disabled={isSearching || isLoadingHistory}
+            onClick={() => void showSavedSearch()}>
+            {isLoadingHistory ? "Loading saved searches..." : "Load saved searches"}
+          </button>
+          {savedSearches?.length === 0 && <p>No saved searches yet.</p>}
+          {savedSearches && savedSearches.length > 0 && (
+            <ul>
+              {savedSearches.map((run) => (
+                <li key={run.search_id}>
+                  <button className="export-button" type="button"
+                    disabled={isSearching || isLoadingHistory}
+                    onClick={() => void showSavedSearch(run.search_id)}>
+                    {run.query} ({new Date(run.created_at).toLocaleString()})
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         {results && <ResultsSection results={results} />}
       </div>
     </main>
@@ -337,6 +380,7 @@ export function CvWorkflow({
 function draftFromExtraction(extraction: ProfileExtraction): SearchDraft {
   return {
     query: extraction.suggested_search.query,
+    autoStacks: true,
     skills: extraction.suggested_search.skills,
     location: extraction.suggested_search.location ?? "",
     remoteOnly: extraction.suggested_search.remote_only,

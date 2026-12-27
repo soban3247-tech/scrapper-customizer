@@ -9,6 +9,8 @@ from job_assistant.api.routes.jobs import (
     get_scraper_registry,
     get_search_persistence_service,
 )
+from job_assistant.matching.stacks import SearchMatcher
+from job_assistant.persistence.services import RankingSnapshot
 from job_assistant.models import Job, SearchConfig
 from job_assistant.persistence import StoredJob, StoredSearch
 from job_assistant.scrapers import ScrapeResult, ScraperCapabilities, ScraperRegistry
@@ -91,9 +93,17 @@ TEST_USER = AuthenticatedUser(
 
 
 class FakeSearchPersistence:
-    def save_search(self, *, jobs, **_kwargs) -> StoredSearch:
+    def save_search(self, *, jobs, config, queries, issues, missing_date_count, **_kwargs) -> StoredSearch:
         return StoredSearch(
             search_id=UUID("22222222-2222-4222-8222-222222222222"),
+            ranking=RankingSnapshot(
+                queries=queries, missing_date_count=missing_date_count,
+                matches={
+                    UUID(int=index + 1): SearchMatcher(config, queries).match(job)
+                    for index, job in enumerate(jobs)
+                },
+            ),
+            issues=tuple(issues),
             jobs=[
                 StoredJob(
                     job_id=UUID(int=index + 1),
@@ -213,3 +223,33 @@ def test_grouped_search_ranks_once_per_job_and_keeps_sparse_results() -> None:
     ]
     assert [job["match"]["score"] for job in jobs] == [100, 70, 20, 20, 0]
     assert len({job["job_id"] for job in jobs}) == 5
+
+
+def test_auto_stack_search_expands_cv_queries_and_deduplicates(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from job_assistant.api.routes import jobs as jobs_route
+    from job_assistant.models import Profile
+
+    seen = []
+
+    class MultiStackScraper(FakeScraper):
+        def search(self, config):
+            seen.append(config.query)
+            return super().search(config)
+
+    profile = Profile(skills=["AWS", "PyTorch"])
+    profiles = SimpleNamespace(load_current=lambda **kwargs: SimpleNamespace(profile=profile))
+    monkeypatch.setattr(jobs_route, "get_profile_persistence_service", lambda: profiles)
+    _override_protected_search(lambda: ScraperRegistry([MultiStackScraper()]))
+    try:
+        response = TestClient(app).post("/jobs/search", json={
+            "query": "Software Engineer", "sources": ["Fixture"], "auto_stacks": True,
+        })
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 200
+    assert seen == ["Software Engineer", "Machine Learning Engineer", "Cloud Engineer", "MLOps Engineer"]
+    assert response.json()["queries"] == seen
+    assert len(response.json()["jobs"]) == 1

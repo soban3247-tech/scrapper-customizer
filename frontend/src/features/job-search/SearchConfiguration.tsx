@@ -4,6 +4,7 @@ import type { SourceDescriptor } from "@/lib/api";
 
 export type SearchDraft = {
   query: string;
+  autoStacks: boolean;
   skills: string[];
   location: string;
   remoteOnly: boolean;
@@ -41,7 +42,7 @@ export function SearchConfiguration({
         <Search size={19} />
         <div>
           <h2>Scraper configuration</h2>
-          <p>The search title and source settings run now; skill ranking is Phase 4</p>
+          <p>Review your sources and search filters.</p>
         </div>
       </div>
       <div className="search-layout">
@@ -123,6 +124,16 @@ export function SearchConfiguration({
               }
             />
             <span>Remote roles only</span>
+          </label>
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={draft.autoStacks}
+              onChange={(event) =>
+                onDraftChange({ ...draft, autoStacks: event.target.checked })
+              }
+            />
+            <span>Search other stacks from my CV</span>
           </label>
           <button
             className="primary-button"

@@ -105,16 +105,17 @@ Follow the [Phase 4 work plan](IMPLEMENTATION_ORDER.md#phase-4-work-plan).
 - [ ] Calculate a 0-100 score using title, skills, domain, preferences, and recency
 - [x] Assign each posting to one stack, including AI + Cloud for mixed roles
 - [x] Score the reviewed search title and skills and show evidence and group counts
-- [ ] Suggest searches for multiple stacks from the saved CV
+- [x] Run multiple stack queries from the saved CV and deduplicate results
 - [x] Limit the effect of repeated keywords
 - [ ] Record matched skills, missing skills, and a short ranking explanation
 - [x] Rank jobs within each stack and show the strongest groups first
-- [ ] Add `POST /jobs/rank` and `GET /jobs/results/{search_id}` routes
+- [x] Rank on search and reopen results through `GET /jobs/results/{search_id}`
+- [x] List and open recent searches in the workspace
 - [ ] Display results in a Next.js searchable table with application links
 - [x] Save normalized jobs to Supabase Postgres with stable job IDs
 - [x] Filter by date, location and remote preference
 - [x] Export the grouped list in display order to CSV in the browser
-- [ ] Save scores and explanations for each retained job
+- [x] Save versioned stack, score, and matching evidence with each run
 - [ ] Export ranked results with the same filters and order as the table
 - [ ] Expose the saved group identified by `search_id` and `stack` to the customization feature
 - [x] Add ranking tests for strong, weak, and unrelated job descriptions

@@ -6,8 +6,8 @@ the workspace. Choose from seven job sources, open postings, or download the
 displayed jobs as CSV.
 
 Searches and jobs are saved to your account. Results are grouped by stack and
-ranked by the reviewed search title and skills. Reopening results and generating
-one reusable CV per selected group are planned.
+ranked by the reviewed search title, CV-based queries and skills. Use Load saved
+searches to reopen earlier rankings. One reusable CV per selected group is planned.
 
 See [Architecture](docs/ARCHITECTURE.md), [Development Plan](docs/PLAN.md), and
 [Implementation Order](docs/IMPLEMENTATION_ORDER.md) for design decisions,

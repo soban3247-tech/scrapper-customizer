@@ -21,17 +21,19 @@ a recognized title stack, supporting terms or Other. Search skills account for
 Each skill counts once. Ties favor recent postings, then title and URL. Groups
 appear in order of their highest match. CSV follows the displayed order.
 
+**Implemented in search history.** Automatic stack search uses the saved CV to
+add up to four queries to the reviewed title. Results are deduplicated across
+queries and ranked against the closest title. Each run stores a versioned
+ranking snapshot. Users can reopen up to 20 recent runs in the workspace.
+Older runs are scored with their original title and skills on read.
+
 **Remaining work**
 
-1. Suggest stack searches from the CV, merge duplicate postings and let users
-   review the queries. Keep search edits separate from verified CV facts.
-2. Add saved-profile ranking, skill gaps, relevance filtering and explanations.
+1. Add saved-profile ranking, skill gaps, relevance filtering and explanations.
    Test sparse descriptions, ties, missing dates and repeated terms.
-3. Save stack membership, scores and algorithm version per search. Restore results
-   by owner and search ID. Repeated ranking must avoid duplicates.
-4. Add text filtering and ranked CSV columns. Pass `onCustomize(searchId, stack)`
+2. Add text filtering and ranked CSV columns. Pass `onCustomize(searchId, stack)`
    from the group heading. Keep each application link on its own posting.
-5. In Phase 5, load the owned group and count shared requirements once per
+3. In Phase 5, load the owned group and count shared requirements once per
    posting. Highlight verified experience relevant to common requirements.
    Choose one of two templates, edit one draft and download a reusable DOCX.
    Test that ten postings in one group need only one draft and ten Apply links.
@@ -77,7 +79,8 @@ already require one.
   includes `match` with `stack`, `score`, `title_match` and `matched_skills`.
 - `POST /jobs/rank` (planned): accepts `search_id`, loads the user's confirmed
   profile and stored jobs, and returns ordered `MatchResult` objects.
-- `GET /jobs/results/{search_id}` (planned): restores one user-owned ranked run.
+- `GET /jobs/results` (current): lists the user’s 20 latest searches.
+- `GET /jobs/results/{search_id}` (current): restores one user-owned ranked run.
 - `GET /jobs/results/{search_id}/csv` (planned): exports the displayed ranked
   results with the same order and filters as the UI.
 

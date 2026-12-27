@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CvWorkflow } from "./CvWorkflow";
-import { extractCv, loadCurrentProfile, loadSources, ProfileExtraction } from "@/lib/api";
+import { extractCv, listSavedSearches, loadSavedSearch, loadCurrentProfile, loadSources, ProfileExtraction } from "@/lib/api";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -12,6 +12,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
     loadCurrentProfile: vi.fn(),
     loadSources: vi.fn(),
     searchJobs: vi.fn(),
+    listSavedSearches: vi.fn(),
+    loadSavedSearch: vi.fn(),
   };
 });
 
@@ -92,4 +94,25 @@ describe("CvWorkflow extraction requests", () => {
     expect(screen.queryByDisplayValue("Stale Role")).not.toBeInTheDocument();
     expect(screen.getByText(/extract a cv to see skills/i)).toBeInTheDocument();
   });
+});
+
+it("reopens a saved stack ranking without another search", async () => {
+  vi.mocked(listSavedSearches).mockResolvedValue([
+    { search_id: "saved", query: "Cloud Engineer", created_at: "2026-08-21T00:00:00Z" },
+  ]);
+  vi.mocked(loadSavedSearch).mockResolvedValue({
+    search_id: "saved", issues: [], missing_date_count: 0,
+    jobs: [{
+      job_id: "job", source: "Fixture", source_job_id: null,
+      title: "Cloud Engineer", company: "Test", description: "", tags: [],
+      location: null, workplace_type: null, posted_date: null,
+      apply_url: "https://example.test/job",
+      match: { stack: "Cloud", score: 90, title_match: 100, matched_skills: ["AWS"] },
+    }],
+  });
+  render(<CvWorkflow accessToken="token" sessionKey="user" userEmail="user@example.test" onSignOut={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Load saved searches" }));
+  fireEvent.click(await screen.findByRole("button", { name: /cloud engineer/i }));
+  expect(await screen.findByText("90/100 search match")).toBeInTheDocument();
+  expect(vi.mocked(loadSavedSearch)).toHaveBeenCalledWith("saved", "token");
 });

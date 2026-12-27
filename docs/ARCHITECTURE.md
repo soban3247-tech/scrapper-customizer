@@ -22,7 +22,8 @@ Postgres. Alembic manages the schema.
   date, location and remote filters, and saves the run and jobs with stable IDs.
 - Search returns each job with a match containing its stack, score, title overlap
   and matched skills. The browser exports links in grouped display order.
-  Saving rankings and reopening grouped results are planned.
+  Searches can expand into CV-based stack queries. Versioned ranking snapshots
+  are stored with each search run and restored from the workspace history.
 
 Business modules must not depend on Next.js, FastAPI, or Supabase-specific HTTP
 APIs. They consume shared models and repository interfaces so they remain
@@ -124,11 +125,13 @@ DELETE /profiles/current                 remove profile and stored CV text
 POST   /jobs/search                      return search_id and persist jobs
 ```
 
+The authenticated `GET /jobs/results` lists recent searches and
+`GET /jobs/results/{search_id}` restores one owned run.
+
 Planned Phase 4 and 5 endpoints:
 
 ```text
 POST   /jobs/rank                        rank jobs from a user-owned search_id
-GET    /jobs/results/{search_id}         restore ranked results
 GET    /jobs/results/{search_id}/csv     export displayed ranked results
 GET    /resumes/templates                list templates and LLM availability
 POST   /resumes/customize                create an editable structured draft

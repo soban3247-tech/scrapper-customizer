@@ -76,7 +76,14 @@ export type Job = {
   tags: string[];
 };
 
+export type SavedSearch = {
+  search_id: string;
+  query: string;
+  created_at: string;
+};
+
 export type JobSearchResponse = {
+  queries?: string[];
   search_id: string;
   jobs: Job[];
   issues: Array<{ source_id: string; message: string; fatal: boolean }>;
@@ -179,4 +186,16 @@ export async function searchJobs(
       body: JSON.stringify(payload),
     }),
   );
+}
+
+export async function listSavedSearches(accessToken: string): Promise<SavedSearch[]> {
+  return readResponse(await fetch(`${API_URL}/jobs/results`, {
+    headers: bearerHeaders(accessToken),
+  }));
+}
+
+export async function loadSavedSearch(searchId: string, accessToken: string): Promise<JobSearchResponse> {
+  return readResponse(await fetch(`${API_URL}/jobs/results/${encodeURIComponent(searchId)}`, {
+    headers: bearerHeaders(accessToken),
+  }));
 }

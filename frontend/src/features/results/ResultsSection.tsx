@@ -20,6 +20,7 @@ export function ResultsSection({ results }: { results: JobSearchResponse }) {
         <div>
           <p className="eyebrow">Jobs by stack</p>
           <h2>{results.jobs.length} jobs found</h2>
+          {!!results.queries?.length && <p>Searched {results.queries.join(", ")}</p>}
         </div>
         <div className="results-actions">
           <span>{results.issues.length} source notices</span>

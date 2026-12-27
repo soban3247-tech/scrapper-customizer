@@ -41,6 +41,7 @@ class SearchConfig(BaseModel):
     )
 
     query: str = Field(min_length=1)
+    auto_stacks: bool = False
     skills: list[str] = Field(default_factory=list)
     location: str | None = None
     remote_only: bool = False
