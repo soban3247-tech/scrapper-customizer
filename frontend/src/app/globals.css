@@ -189,3 +189,13 @@ input[readonly] { background: #f7f9f8; color: var(--muted); }
 @media (max-width: 850px) {
   .cv-workbench { grid-template-columns: minmax(0, 1fr); }
 }
+
+.tailoring { display: grid; gap: 8px; justify-items: start; padding: 12px; background: var(--green-soft); border-radius: 6px; }
+.tailoring p { margin: 4px 0; white-space: pre-wrap; font-size: 13px; line-height: 1.5; }
+.tailoring details { width: 100%; padding: 8px; background: white; }
+.tailoring summary { cursor: pointer; margin-bottom: 8px; text-transform: capitalize; }
+
+.tailoring .rewrite-scores { width: 100%; }
+.tailoring .rewrite-scores summary { text-transform: none; }
+.tailoring .rewrite-evidence { border-left: 3px solid var(--green-soft); padding-left: 10px; margin-top: 12px; }
+.tailoring details { overflow-wrap: anywhere; min-width: 0; }

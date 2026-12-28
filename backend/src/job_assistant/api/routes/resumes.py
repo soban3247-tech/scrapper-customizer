@@ -9,8 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from job_assistant.api.auth import AuthenticatedUserDependency
 from job_assistant.customizer.group_cv import (
-    MAX_BODY_LENGTH, TEMPLATES, CvDraft, TemplateId, build_draft, render_docx, render_pdf,
+    MAX_BODY_LENGTH, TEMPLATES, CvDraft, TemplateId, build_draft, render_docx, render_pdf, tailor_sections,
 )
+from job_assistant.config import get_settings
+from job_assistant.customizer.rewrite import Review, rewrite
+from job_assistant.customizer.tailoring import Suggestion, suggest
 from job_assistant.models import Job
 from job_assistant.matching.coverage import compare_skills, SkillCoverage
 from job_assistant.persistence import PersistenceError
@@ -40,7 +43,13 @@ class ExportRequest(PreviewRequest):
     output_format: Literal["docx", "pdf"] = "docx"
 
 
+class TailoringRequest(ComparisonRequest):
+    use_ai: bool = False
+
+
 class DraftResponse(BaseModel):
+    ai_provider: str = "openai"
+    ai_available: bool = False
     draft: CvDraft
     missing_skills: list[str]
     source_truncated: bool
@@ -78,7 +87,36 @@ def customize(payload: GroupRequest, user: AuthenticatedUserDependency,
         raise HTTPException(404, "Upload a CV before generating a draft")
     profile, text, content = current
     draft, gaps = build_draft(profile, text, jobs, content)
-    return DraftResponse(draft=draft, missing_skills=gaps, source_truncated=len(text) > MAX_BODY_LENGTH)
+    return DraftResponse(
+        draft=draft, missing_skills=gaps, source_truncated=len(text) > MAX_BODY_LENGTH,
+        ai_available=bool(get_settings().provider_key), ai_provider=get_settings().ai_provider,
+    )
+
+
+@router.post("/tailor")
+def tailor(
+    payload: TailoringRequest, user: AuthenticatedUserDependency,
+    searches: SearchServiceDependency,
+) -> Suggestion:
+    jobs = _group_jobs(payload, user, searches)
+    return suggest(payload.draft, jobs, payload.use_ai)
+
+
+@router.post("/rewrite")
+def rewrite_group(
+    payload: ComparisonRequest, user: AuthenticatedUserDependency,
+    searches: SearchServiceDependency, profiles: ProfileServiceDependency,
+) -> Review:
+    jobs = _group_jobs(payload, user, searches)
+    try:
+        current = profiles.load_resume_for_customization(user_id=user.user_id)
+    except PersistenceError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    if current is None:
+        raise HTTPException(404, "Upload a CV before rewriting")
+    profile, text, content = current
+    original, _ = build_draft(profile, text, jobs, content)
+    return rewrite(payload.draft, original, jobs, payload.stack, profile.skills, user_id=user.user_id)
 
 
 @router.post("/compare")
@@ -91,7 +129,9 @@ def compare(payload: ComparisonRequest, user: AuthenticatedUserDependency,
         raise HTTPException(503, str(exc)) from exc
     if current is None:
         raise HTTPException(404, "Upload a CV before comparing drafts")
-    profile, original, _ = current
+    profile, original, content = current
+    if content:
+        original, _ = tailor_sections(content, [])
     edited = "\n".join([payload.draft.skills, payload.draft.body])
     return compare_skills(jobs, original, edited, profile.skills)
 

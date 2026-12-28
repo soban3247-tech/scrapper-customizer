@@ -100,7 +100,36 @@ def tailor_sections(content: ResumeContent, skills: list[str]) -> tuple[str, lis
             merged[-1] += " " + line
         else:
             merged.append(line)
-    return "\n".join(merged).strip(), links
+    return _project_titles("\n".join(merged).strip(), links)
+
+
+def _project_titles(body: str, links: list[ResumeLink]) -> tuple[str, list[ResumeLink]]:
+    """Retarget extracted icon labels after project sorting, including duplicate titles."""
+    result = []
+    section = ""
+    occurrences = {}
+    for line in body.splitlines():
+        heading = SECTION_NAMES.get(line.strip().rstrip(":").casefold())
+        if heading:
+            section = heading
+        match = re.fullmatch(r"(?:(.+?)\s+)?(project link)", line, re.I)
+        if not match:
+            result.append(line)
+            continue
+        title, label = match.groups()
+        occurrence = occurrences.get(label, 0)
+        occurrences[label] = occurrence + 1
+        if section != "projects" or (not title and (not result or section_heading([(result[-1], None)]))):
+            result.append(line)
+            continue
+        if not title:
+            title = result.pop()
+        link = next((item for item in links if item.label == label and item.occurrence == occurrence), None)
+        if link:
+            link.label = title
+            link.occurrence = sum(previous.count(title) for previous in result)
+        result.append(title)
+    return "\n".join(result), links
 
 
 def build_draft(
@@ -220,7 +249,7 @@ def cv_rows(draft: CvDraft):
     end = next((i for i in headings if i > start), len(rows))
     existing = " ".join(label for row in rows[start + 1:end] for label, _ in row)
     categories = {
-        "ai": {"langgraph", "langchain", "llm", "pytorch", "tensorflow", "scikit-learn"},
+        "ai": {"mcp", "langgraph", "langchain", "llm", "pytorch", "tensorflow", "scikit-learn"},
         "web": {"fastapi", "django", "flask", "next.js", "react", "node.js"},
     }
     additions = []
@@ -243,6 +272,24 @@ def cv_rows(draft: CvDraft):
     if additions:
         rows.insert(start + 1, [(", ".join(additions), None)])
     return rows
+
+
+def _bold_rows(rows):
+    section = ""
+    for index, row in enumerate(rows):
+        if section_heading(row):
+            section = SECTION_NAMES[row[0][0].strip().rstrip(":").casefold()]
+            continue
+        if section not in {"experience", "projects"} or not row:
+            continue
+        text = "".join(label for label, _ in row).strip()
+        bullets = ("\u2022", "- ", "* ")
+        if not text or text.startswith(bullets):
+            continue
+        following = rows[index + 1] if index + 1 < len(rows) else []
+        dated = re.search(r"\b(?:19|20)\d{2}\s*[-\u2013\u2014]\s*.+", text)
+        if (section == "experience" and dated) or (following and following[0][0].startswith(bullets)):
+            yield index
 
 
 def render_pdf(draft: CvDraft, template_id: TemplateId) -> bytes:
@@ -268,6 +315,7 @@ def render_pdf(draft: CvDraft, template_id: TemplateId) -> bytes:
         story.append(Paragraph(escape(draft.name), title))
     contact = ParagraphStyle("Contact", parent=body, alignment=1, fontSize=9)
     rows = cv_rows(draft)
+    bold = set(_bold_rows(rows))
     has_contact = bool(rows and any("@" in label or url for label, url in rows[0]))
     section = ""
     for index, row in enumerate(rows):
@@ -287,12 +335,10 @@ def render_pdf(draft: CvDraft, template_id: TemplateId) -> bytes:
             story.append(Paragraph(markup, contact))
         else:
             first = row[0][0]
-            if section in {"experience", "education"} and "    " in first and not row[0][1]:
+            if index in bold:
+                markup = "<b>" + markup + "</b>"
+            elif section == "education" and "    " in first and not row[0][1]:
                 markup = "<b>" + markup.replace("    ", "</b> &nbsp; ", 1)
-            elif section == "projects" and first[:1].isupper() and index + 1 < len(rows):
-                following = rows[index + 1]
-                if following and following[0][0].startswith(("\u2022", "- ")):
-                    markup = "<b>" + markup + "</b>"
             elif section == "skills" and ":" in first and not row[0][1]:
                 markup = "<b>" + markup.replace(":", ":</b>", 1)
             story.append(Paragraph(markup, body))
@@ -343,10 +389,14 @@ def render_docx(draft: CvDraft, template_id: TemplateId) -> bytes:
     heading.paragraph_format.space_before = Pt(4)
     heading.paragraph_format.space_after = Pt(2)
     heading.paragraph_format.line_spacing = Pt(14)
-    for row in cv_rows(draft):
+    rows = cv_rows(draft)
+    bold = set(_bold_rows(rows))
+    for index, row in enumerate(rows):
         paragraph = document.add_paragraph(style="Heading 1" if section_heading(row) else None)
         for label, url in row:
             run = paragraph.add_run(re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", label))
+            if index in bold:
+                run.bold = True
             if url:
                 run.underline = True
                 relationship = paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True)

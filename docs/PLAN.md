@@ -141,15 +141,19 @@ Follow the [Phase 4 work plan](IMPLEMENTATION_ORDER.md#phase-4-work-plan).
 - [x] Offer selectable-text sans-serif PDF and editable DOCX with clickable links
 - [x] Show a live PDF preview with page count and navigation for longer drafts
 - [ ] Evaluate LaTeX templates against the in-process PDF renderer for layout fidelity
-- [ ] Tailor summary and experience bullets using traceable CV evidence
+- [x] Suggest an order for existing summary sentences and consecutive experience
+  bullets within one role. Review before applying, with local ranking or optional AI.
+- [ ] Expand verified abbreviations where appropriate
+- [x] Show original quotes for proposed claims and compare current vs. proposed
+  keyword coverage per job and across the group before approval
 
 - [x] Let the user choose a stack group and one of two templates
 - [x] Load the user's group, confirmed profile and CV text. Count common requirements once per posting
 - [x] Add `GET /resumes/templates`, `POST /resumes/customize`, and
   `POST /resumes/export` routes
 - [x] Highlight confirmed skills by frequency across group postings and retain the source CV text
-- [ ] Allow optional LLM rewriting when a server-side API key is configured
-- [ ] Validate LLM output against the source CV and reject unsupported claims
+- [x] Allow optional LLM rewriting when a server-side API key is configured
+- [x] Validate LLM output against the source CV and reject unsupported claims
 - [x] Flag known skills mentioned by a majority of postings and missing from the confirmed profile
 - [x] Add an editable Next.js preview before export
 - [x] Render a Classic DOCX template with python-docx

@@ -128,13 +128,15 @@ POST   /jobs/search                      return search_id and persist jobs
 The authenticated `GET /jobs/results` lists recent searches and
 `GET /jobs/results/{search_id}` restores one owned run.
 
-The group CV editor uses five authenticated routes. The rank and CSV routes below remain planned.
+The group CV editor uses six authenticated routes. The rank and CSV routes below remain planned.
 
 ```text
 POST   /jobs/rank                        rank jobs from a user-owned search_id
 GET    /jobs/results/{search_id}/csv     export displayed ranked results
 GET    /resumes/templates                list Classic and Modern templates
 POST   /resumes/customize                create an editable structured draft
+POST   /resumes/tailor                   suggest a reviewed statement order
+POST   /resumes/rewrite                  check group rewrites and return evidence and skill coverage
 POST   /resumes/compare                  compare skill coverage per posting
 POST   /resumes/preview                  render a page of the current PDF
 POST   /resumes/export                   return PDF or DOCX
@@ -162,9 +164,11 @@ uploads use their saved text until the owner uploads the source again. Hidden
 destinations require that original file. Stored ranking snapshots retain their
 group names. New runs use version 3 and combine up to two disciplines.
 
-The comparison route reports the percentage of distinct recognized skills in
-a posting that appear in the original CV and the edited draft. It returns null
-when no terms are recognized. Search ranking uses a separate calculation.
+Comparison reports keyword coverage and a context estimate per posting.
+Each requested skill can earn 60 for a mention plus its strongest bonus
+(40 for an action sentence in experience, 30 in projects, 10 in summary).
+Missing skills earn zero. No recognized requirements yields null.
+Search ranking uses a separate calculation.
 ReportLab writes text PDFs and python-docx writes Word documents. Both render
 the edited draft and its remaining external links.
 
@@ -173,10 +177,14 @@ highlights confirmed skills based on their frequency in the selected group.
 Count each skill once per posting. Flag missing skills and use only verified CV
 facts. Each group gets one editable draft and download. Each job keeps its link.
 
-An optional LLM mode may reword existing content when a server-side API key is
-configured. LLM output is untrusted and must be checked against source facts,
-must not introduce unsupported skills or numerical claims, and must be shown in
-an editable preview before export. API keys never enter browser state or logs.
+Rewriting matches the current summary and role-specific bullets to the stored
+upload. Only unchanged, unlinked entries are eligible. Generation receives
+group priorities. A separate request checks equivalence against the corresponding
+source entry for each proposal. Local checks require exact supporting excerpts,
+complete phrase coverage, and preserved numbers and recognized skills. Failed
+checks leave the affected entries unchanged. The editor displays evidence and
+current vs. proposed skill coverage before applying changes. AI checks can
+misinterpret meaning, so human review remains necessary. Keys stay server-side.
 
 Classic and Modern DOCX layouts are defined in code. Template rendering is
 separate from content selection so templates can be added without modifying the

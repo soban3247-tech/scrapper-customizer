@@ -208,7 +208,10 @@ export type CvDraft = {
   links?: { label: string; url: string; occurrence: number }[];
 };
 
+type Evidence = { keywords: number; work: string[]; projects: string[]; summary: string[] };
 export type Coverage = {
+  before?: Evidence | null;
+  after?: Evidence | null;
   title: string;
   company: string;
   apply_url: string;
@@ -226,7 +229,39 @@ export async function compareGroupCv(group: CvGroup, draft: CvDraft, token: stri
   }));
 }
 type CvGroup = { search_id: string; stack: string };
+export type TailoringSuggestion = {
+  body: string;
+  changes: {
+    section: string; before: string; after: string;
+    claims?: { phrase: string; quote: string; supported: boolean }[];
+  }[];
+  scores?: Coverage[];
+  message: string;
+};
+
+export async function rewriteGroupCv(
+  group: CvGroup, draft: CvDraft, token: string,
+): Promise<TailoringSuggestion> {
+  return readResponse(await fetch(`${API_URL}/resumes/rewrite`, {
+    method: "POST",
+    headers: bearerHeaders(token, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ ...group, draft }),
+  }));
+}
+
+export async function suggestTailoring(
+  group: CvGroup, draft: CvDraft, token: string, useAi: boolean,
+): Promise<TailoringSuggestion> {
+  return readResponse(await fetch(`${API_URL}/resumes/tailor`, {
+    method: "POST",
+    headers: bearerHeaders(token, { "Content-Type": "application/json" }),
+    body: JSON.stringify({ ...group, draft, use_ai: useAi }),
+  }));
+}
+
 export type GroupCv = {
+  ai_provider?: "groq" | "openai";
+  ai_available?: boolean;
   draft: CvDraft;
   missing_skills: string[];
   source_truncated: boolean;

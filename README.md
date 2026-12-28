@@ -74,7 +74,37 @@ Initialize or update the shared database schema before starting the API:
 uv run alembic -c backend/alembic.ini upgrade head
 ```
 
-Optional AI dependencies:
+In the group editor, choose **Suggest order locally** to prioritize summary
+sentences and experience bullets using skills mentioned across the group.
+For AI ranking and rewriting, set these values in the root `.env` and restart FastAPI.
+
+```dotenv
+AI_PROVIDER=groq
+AI_API_KEY=
+AI_MODEL=openai/gpt-oss-120b
+```
+
+For OpenAI use `AI_PROVIDER=openai`, its key and `AI_MODEL=gpt-4.1-mini`.
+Existing OpenAI-only configurations still work. Choosing
+**Suggest order with AI** sends eligible draft statements, job titles and
+skill counts to the configured provider. Review the suggested order before applying it.
+Choose **Rewrite for [group]** to rephrase unchanged summary text and
+experience bullets. The server selects up to two relevant bullets and one summary
+passage. Only selected text and its focus terms go to the provider. Explicit
+skill lists can be reordered locally. Each server worker keeps up to 512
+user-specific entries in memory. Verified edits expire after one hour and
+no-change markers after five minutes. Changed role context, source text,
+focus terms, prompts or model invalidate reuse. A second call checks proposed claims against
+their source passages without job data. Linked passages are skipped.
+Review the quotes before applying changes. Automated checks can miss errors.
+Each requested skill earns 60 points for a match plus the strongest contextual
+bonus (40 for a work action, 30 for a project action, 10 for a summary mention).
+The estimate averages across requested skills and then scorable jobs. Keyword
+coverage is shown separately. These are local heuristics. Rewording alone may
+leave the score unchanged. Project titles carry the original links.
+Manual edits are outside these checks. No AI request runs on upload.
+
+Optional orchestration dependencies:
 
 ```powershell
 uv pip install -r backend/requirements-ai.txt

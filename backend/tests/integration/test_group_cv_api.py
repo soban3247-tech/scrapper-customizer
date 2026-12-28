@@ -79,7 +79,13 @@ def test_generate_edit_and_export_owned_group_with_both_templates(tmp_path, monk
     second = client.post("/resumes/preview?page=2", json=preview)
     assert int(second.headers["X-Page-Count"]) > 1
     assert second.headers["X-Page-Number"] == "2"
+    injected = {**result["draft"], "body": "Summary\nInvented AWS experience."}
+    review = client.post("/resumes/rewrite", json={**group, "draft": injected})
+    assert review.status_code == 200
+    assert review.json()["changes"] == []
+    assert len(review.json()["scores"]) == 2
     active_user = UUID(int=2)
+    assert client.post("/resumes/rewrite", json={**group, "draft": injected}).status_code == 404
     assert client.post("/resumes/preview", json=preview).status_code == 404
     assert client.post("/resumes/customize", json=group).status_code == 404
     assert client.post("/resumes/export", json=payload).status_code == 404
@@ -98,6 +104,8 @@ def test_reordered_projects_preserve_link_destinations_in_both_formats():
     job = Job(title="Python Developer", company="Example", source="Fixture",
               apply_url="https://example.test/job")
     draft, _ = build_draft(Profile(skills=["Python"]), text, [job], content)
+    assert "project link" not in draft.body.lower()
+    assert {link.label for link in draft.links} == {"Data API", "Mobile App"}
     assert draft.body.index("Data API") < draft.body.index("Mobile App")
     for extension, renderer in [("pdf", render_pdf), ("docx", render_docx)]:
         output = read_resume_bytes(renderer(draft, "classic"), "cv." + extension)
@@ -119,3 +127,22 @@ def test_stack_combinations_and_custom_skills():
         job = Job(title=title, company="Example", source="Fixture",
                   apply_url="https://example.test/job")
         assert matcher.match(job).stack == expected
+
+
+def test_linked_employer_keeps_whole_heading_bold():
+    import pymupdf
+    from job_assistant.customizer.group_cv import CvDraft, render_docx, render_pdf
+    from job_assistant.resume.structure import ResumeLink
+
+    draft = CvDraft(name="Candidate", skills="", body=(
+        "Experience\nEngineer, Example April 2026 - June 2026\n- Tested APIs."
+    ), links=[ResumeLink(label="Example", url="https://example.test")])
+    for template in ("classic", "modern"):
+        with pymupdf.open(stream=render_pdf(draft, template), filetype="pdf") as doc:
+            spans = [s for block in doc[0].get_text("dict")["blocks"]
+                     for line in block["lines"] for s in line["spans"]]
+            assert all("Bold" in s["font"] for s in spans if "2026" in s["text"] or "Example" in s["text"])
+            assert doc[0].get_links()
+        doc = Document(BytesIO(render_docx(draft, template)))
+        assert all(run.bold for run in doc.paragraphs[2].runs)
+        assert doc.paragraphs[2].hyperlinks[0].runs[0].bold

@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,11 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
+    ai_provider: Literal["openai", "groq"] = "openai"
+    ai_api_key: SecretStr | None = None
+    ai_model: str | None = None
+    openai_api_key: SecretStr | None = None
+    tailoring_model: str = "gpt-4.1-mini"
     database_url: str | None = None
     migration_database_url: str | None = None
     supabase_url: str | None = None
@@ -27,6 +33,20 @@ class Settings(BaseSettings):
     supabase_jwt_audience: str = "authenticated"
     supabase_jwks_url: str | None = None
     jwt_clock_skew_seconds: int = Field(default=30, ge=0, le=120)
+
+    @property
+    def provider_key(self) -> SecretStr | None:
+        if self.ai_provider == "groq":
+            return self.ai_api_key
+        if self.ai_api_key and self.ai_api_key.get_secret_value().startswith("gsk_"):
+            return None
+        return self.ai_api_key or self.openai_api_key
+
+    @property
+    def provider_model(self) -> str:
+        if self.ai_model:
+            return self.ai_model
+        return "openai/gpt-oss-120b" if self.ai_provider == "groq" else self.tailoring_model
 
     @property
     def jwt_issuer(self) -> str | None:

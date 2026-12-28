@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import { previewGroupCv, exportGroupCv, generateGroupCv, loadCvTemplates } from "@/lib/api";
+import { rewriteGroupCv, suggestTailoring, previewGroupCv, exportGroupCv, generateGroupCv, loadCvTemplates } from "@/lib/api";
 import { GroupCvEditor } from "./GroupCvEditor";
 
 vi.mock("@/lib/api", () => ({
+  rewriteGroupCv: vi.fn(),
+  suggestTailoring: vi.fn(),
   previewGroupCv: vi.fn(),
   exportGroupCv: vi.fn(),
   generateGroupCv: vi.fn(),
@@ -66,4 +68,55 @@ it("previews the latest edit, navigates pages and releases the preview URLs", as
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("waits for approval before applying AI suggestions", async () => {
+  const draft = { name: "Candidate", skills: "Python", body: "Summary\nBuilt APIs. Tested forms." };
+  const body = "Summary\nTested forms. Built APIs.";
+  vi.mocked(loadCvTemplates).mockResolvedValue([{ id: "classic", name: "Classic" }]);
+  vi.mocked(generateGroupCv).mockResolvedValue({
+    draft, ai_provider: "groq", ai_available: true, missing_skills: [], source_truncated: false,
+  });
+  vi.mocked(suggestTailoring).mockResolvedValue({
+    body, changes: [{ section: "summary", before: draft.body, after: body }], message: "AI ranked.",
+  });
+  render(<GroupCvEditor searchId="run" stack="QA" accessToken="token" />);
+  fireEvent.click(screen.getByRole("button", { name: "Generate CV for QA" }));
+  fireEvent.click(await screen.findByText("Suggest order with AI"));
+  const apply = await screen.findByText("Apply suggestions");
+  expect(screen.getByLabelText("CV content")).toHaveValue(draft.body);
+  fireEvent.click(apply);
+  expect(screen.getByLabelText("CV content")).toHaveValue(body);
+});
+
+it("reviews source quotes and before/after scores before applying rewrites", async () => {
+  const draft = { name: "Candidate", skills: "", body: "Summary\nBuilt Python APIs." };
+  const body = "Summary\nDeveloped APIs in Python.";
+  vi.mocked(loadCvTemplates).mockResolvedValue([{ id: "classic", name: "Classic" }]);
+  vi.mocked(generateGroupCv).mockResolvedValue({
+    draft, ai_provider: "groq", ai_available: true, missing_skills: [], source_truncated: false,
+  });
+  vi.mocked(rewriteGroupCv).mockResolvedValue({
+    body, message: "Review evidence", changes: [{
+      section: "summary", before: "Built Python APIs.", after: "Developed APIs in Python.",
+      claims: [{ phrase: "Developed APIs in Python.", quote: "Built Python APIs.", supported: true }],
+    }],
+    scores: [{ title: "Engineer", company: "Example", apply_url: "https://example.test",
+      original: 50, edited: 50, matched: ["Python"], missing: ["AWS"] }],
+  });
+  render(<GroupCvEditor searchId="run" stack="Backend" accessToken="token" />);
+  fireEvent.click(screen.getByText("Generate CV"));
+  const rewrite = await screen.findByText("Rewrite for Backend");
+  expect(screen.getByText(/counts to Groq/)).toBeInTheDocument();
+  fireEvent.click(rewrite);
+  expect(await screen.findByText("From uploaded CV")).toBeInTheDocument();
+  expect(screen.getByText("Before 50% / After 50%")).toBeInTheDocument();
+  expect(screen.getByText(/Engineer at Example/)).toBeInTheDocument();
+  const editor = screen.getByLabelText("CV content");
+  expect(editor).toHaveValue(draft.body);
+  fireEvent.click(screen.getByText("Dismiss"));
+  expect(editor).toHaveValue(draft.body);
+  fireEvent.click(rewrite);
+  fireEvent.click(await screen.findByText("Apply suggestions"));
+  expect(editor).toHaveValue(body);
 });
